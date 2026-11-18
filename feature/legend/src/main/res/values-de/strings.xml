@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="legend_search">Domain, IP oder App suchen</string>
+    <string name="sort_label">Sortieren:</string>
+    <string name="sort_alpha">A–Z</string>
+    <string name="sort_count">Anzahl</string>
+    <string name="sort_bytes">Daten</string>
+    <string name="tab_apps">Apps (%d)</string>
+    <string name="tab_countries">Länder (%d)</string>
+    <string name="selected">%d gewählt</string>
+    <string name="legend_empty">In diesem Zeitraum wurde nichts aufgezeichnet.</string>
+    <string name="open_log">Log öffnen</string>
+</resources>

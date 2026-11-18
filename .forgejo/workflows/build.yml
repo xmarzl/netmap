@@ -1,0 +1,62 @@
+# Baut bei jedem Push Tests + signierte Release-APK und legt sie als Artefakt ab.
+#
+# Secrets (Repository → Einstellungen → Actions → Secrets):
+#   NETMAP_KEYSTORE_BASE64   Keystore-Datei, base64-kodiert (base64 -w0 netmap.jks)
+#   NETMAP_KEYSTORE_PASSWORD Passwort des Keystores
+#   NETMAP_KEY_ALIAS         Alias des Schlüssels
+#   NETMAP_KEY_PASSWORD      Passwort des Schlüssels
+# Ohne Secrets bricht der Lauf ab, statt eine falsch signierte APK zu liefern.
+name: build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    # Codeberg: Label eines verfügbaren Runners eintragen (z. B. codeberg-medium).
+    # Eigener Forgejo-Runner: Standard-Label „docker“.
+    runs-on: docker
+    container:
+      image: ghcr.io/cirruslabs/android-sdk:36
+    env:
+      GRADLE_OPTS: -Dorg.gradle.daemon=false
+    steps:
+      - uses: https://code.forgejo.org/actions/checkout@v4
+
+      - name: Gradle-Wrapper prüfen
+        run: |
+          sha256sum gradle/wrapper/gradle-wrapper.jar
+          grep -q distributionSha256Sum gradle/wrapper/gradle-wrapper.properties
+
+      - name: Keystore aus Secret
+        if: github.event_name != 'pull_request'
+        env:
+          KEYSTORE_B64: ${{ secrets.NETMAP_KEYSTORE_BASE64 }}
+        run: |
+          test -n "$KEYSTORE_B64" || { echo "Secret NETMAP_KEYSTORE_BASE64 fehlt"; exit 1; }
+          echo "$KEYSTORE_B64" | base64 -d > /tmp/netmap.jks
+          echo "NETMAP_KEYSTORE_FILE=/tmp/netmap.jks" >> "$GITHUB_ENV"
+
+      - name: Tests
+        run: ./gradlew test
+
+      - name: Release-APK bauen
+        env:
+          NETMAP_KEYSTORE_PASSWORD: ${{ secrets.NETMAP_KEYSTORE_PASSWORD }}
+          NETMAP_KEY_ALIAS: ${{ secrets.NETMAP_KEY_ALIAS }}
+          NETMAP_KEY_PASSWORD: ${{ secrets.NETMAP_KEY_PASSWORD }}
+        run: |
+          if [ -z "$NETMAP_KEYSTORE_FILE" ]; then export NETMAP_UNSIGNED=1; fi
+          ./gradlew assembleRelease
+          ls -la app/build/outputs/apk/release/
+
+      - name: Keystore entfernen
+        if: always()
+        run: rm -f /tmp/netmap.jks
+
+      - uses: https://code.forgejo.org/actions/upload-artifact@v3
+        with:
+          name: netmap-release-apk
+          path: app/build/outputs/apk/release/*.apk

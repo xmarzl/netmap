@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="legend_search">Search domain, IP or app</string>
+    <string name="sort_label">Sort:</string>
+    <string name="sort_alpha">A–Z</string>
+    <string name="sort_count">Count</string>
+    <string name="sort_bytes">Data</string>
+    <string name="tab_apps">Apps (%d)</string>
+    <string name="tab_countries">Countries (%d)</string>
+    <string name="selected">%d selected</string>
+    <string name="legend_empty">Nothing recorded in this time range.</string>
+    <string name="open_log">Open log</string>
+</resources>

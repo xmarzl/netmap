@@ -1,0 +1,18 @@
+<p>NetMap zeigt auf einer Weltkarte, wohin dein Handy Verbindungen aufbaut – in Echtzeit, aufgeschlüsselt nach App, Land, Domain und Zeit.</p>
+<p>Dafür nutzt die App ein lokales VPN auf dem Gerät. <b>Keine Daten verlassen das Handy</b>: kein Konto, keine Cloud, kein Tracking, keine Werbung, keine Google-Dienste. Root ist nicht nötig.</p>
+<p><b>Zwei Aufzeichnungsarten</b></p>
+<ul>
+<li><b>Nur DNS</b> (akkuschonend): nur DNS-Abfragen laufen durch das lokale VPN. NetMap sieht, welche Domains jede App auflöst.</li>
+<li><b>Alle Verbindungen</b>: aller Verkehr läuft durch den eigenen Netzwerk-Stack auf dem Gerät. Du siehst jede TCP-, UDP- und ICMP-Verbindung mit Ports, Datenmenge, Dauer und TLS-Servernamen (SNI).</li>
+</ul>
+<p><b>Funktionen</b></p>
+<ul>
+<li>Karte mit einem Punkt pro Ziel; Farbe = App, Größe = Anzahl oder Datenmenge; Cluster beim Herauszoomen; neue Verbindungen pulsieren</li>
+<li>Optional animierte Linien vom ungefähren eigenen Standort (aus der öffentlichen IP, kein GPS)</li>
+<li>Legende mit allen Apps und Ländern, Mehrfachauswahl als Filter, Sortierung, Zeitraum (Live, 1 h, 24 h, 7 Tage, alles) und Suche</li>
+<li>Logs: gesamt, pro App, pro Land, pro Ort; Details mit Whois-Links</li>
+<li>Export als CSV oder JSON über das Teilen-Menü; automatische Bereinigung</li>
+<li>Homescreen-Widget und optionale Warnung, wenn eine App erstmals ein Land kontaktiert</li>
+</ul>
+<p><b>Grenzen</b>: Im DNS-Modus bleiben DNS über HTTPS und fest eingebaute IP-Adressen unsichtbar. Für volle Abdeckung „Privates DNS“ ausschalten. Orte sind ungefähr (IP-Geolokalisierung).</p>
+<p>IP-Geodaten von DB-IP (CC BY 4.0), einmalig auf Wunsch geladen. Kartendaten © OpenStreetMap-Mitwirkende.</p>

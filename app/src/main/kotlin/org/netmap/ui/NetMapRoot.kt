@@ -1,0 +1,271 @@
+package org.netmap.ui
+
+import android.net.Uri
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScaffoldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavHostController
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import org.netmap.AppEnvironment
+import org.netmap.R
+import org.netmap.core.model.CaptureMode
+import org.netmap.core.model.CaptureState
+import org.netmap.core.model.LogScope
+import org.netmap.core.ui.countryDisplayName
+import org.netmap.core.ui.countryFlag
+import org.netmap.feature.legend.LegendScreen
+import org.netmap.feature.legend.LegendViewModel
+import org.netmap.feature.logs.EventDetailScreen
+import org.netmap.feature.logs.EventDetailViewModel
+import org.netmap.feature.logs.LogsScreen
+import org.netmap.feature.logs.LogsViewModel
+import org.netmap.feature.logs.PlaceLogList
+import org.netmap.feature.map.MapScreen
+import org.netmap.feature.map.MapViewModel
+import org.netmap.core.ui.R as UiR
+
+object Routes {
+    const val MAP = "map"
+    const val LOGS = "logs"
+    const val LEGEND = "legend"
+    const val APP_LOG = "log/app/{pkg}?label={label}"
+    const val COUNTRY_LOG = "log/country/{cc}"
+    const val EVENT = "event/{id}"
+    const val SETTINGS = "settings"
+    const val ABOUT = "about"
+
+    fun appLog(pkg: String, label: String) = "log/app/${Uri.encode(pkg)}?label=${Uri.encode(label)}"
+    fun countryLog(cc: String) = "log/country/${Uri.encode(cc)}"
+    fun event(id: Long) = "event/$id"
+}
+
+private data class Tab(val route: String, val label: Int, val icon: ImageVector)
+
+private val TABS = listOf(
+    Tab(Routes.MAP, R.string.tab_map, Icons.Filled.Map),
+    Tab(Routes.LOGS, R.string.tab_logs, Icons.AutoMirrored.Filled.List),
+    Tab(Routes.LEGEND, R.string.tab_legend, Icons.Filled.Public),
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun NetMapRoot(env: AppEnvironment, onStartCapture: () -> Unit, onStopCapture: () -> Unit) {
+    val nav = rememberNavController()
+    val entry by nav.currentBackStackEntryAsState()
+    val route = entry?.destination?.route
+    val topLevel = route == null || TABS.any { it.route == route }
+    val state by env.capture.state.collectAsStateWithLifecycle()
+    val settings by env.settings.settings.collectAsStateWithLifecycle()
+    var onboarding by rememberSaveable { mutableStateOf(!env.settings.current.onboardingDone) }
+
+    Scaffold(
+        topBar = {
+            if (topLevel) {
+                TopAppBar(
+                    title = {
+                        Column {
+                            Text(stringResource(R.string.app_name))
+                            Text(
+                                statusText(state),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    },
+                    actions = {
+                        CaptureButton(state, onStartCapture, onStopCapture)
+                        OverflowMenu(nav)
+                    },
+                )
+            }
+        },
+        bottomBar = {
+            if (topLevel) {
+                NavigationBar {
+                    TABS.forEach { t ->
+                        NavigationBarItem(
+                            selected = route == t.route,
+                            onClick = {
+                                nav.navigate(t.route) {
+                                    popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            },
+                            icon = { Icon(t.icon, null) },
+                            label = { Text(stringResource(t.label)) },
+                        )
+                    }
+                }
+            }
+        },
+        contentWindowInsets = if (topLevel) ScaffoldDefaults.contentWindowInsets else WindowInsets(0, 0, 0, 0),
+    ) { pad ->
+        Column(Modifier.padding(pad).fillMaxSize()) {
+            if (topLevel) Banners(env, state, settings, onStartCapture)
+            NavHost(nav, startDestination = Routes.MAP, modifier = Modifier.weight(1f)) {
+                composable(Routes.MAP) {
+                    val vm = viewModel { MapViewModel(env.events, env.filters, env.settings, env.capture) }
+                    MapScreen(vm, placeContent = { area ->
+                        val lvm = viewModel(key = "area:$area") { LogsViewModel(env.events, env.filters, area) }
+                        PlaceLogList(lvm) { id -> nav.navigate(Routes.event(id)) }
+                    })
+                }
+                composable(Routes.LOGS) {
+                    val vm = viewModel(key = "logs:all") { LogsViewModel(env.events, env.filters, LogScope.All) }
+                    LogsScreen(vm, onOpenEvent = { nav.navigate(Routes.event(it)) })
+                }
+                composable(Routes.LEGEND) {
+                    val vm = viewModel { LegendViewModel(env.events, env.filters) }
+                    LegendScreen(
+                        vm,
+                        onOpenAppLog = { pkg, label -> nav.navigate(Routes.appLog(pkg, label)) },
+                        onOpenCountryLog = { cc -> nav.navigate(Routes.countryLog(cc)) },
+                    )
+                }
+                composable(
+                    Routes.APP_LOG,
+                    arguments = listOf(
+                        navArgument("pkg") { type = NavType.StringType },
+                        navArgument("label") { type = NavType.StringType; defaultValue = "" },
+                    ),
+                ) { e ->
+                    val pkg = e.arguments?.getString("pkg").orEmpty()
+                    val label = e.arguments?.getString("label").orEmpty().ifEmpty { pkg }
+                    val vm = viewModel(key = "logs:app:$pkg") { LogsViewModel(env.events, env.filters, LogScope.App(pkg)) }
+                    LogsScreen(vm, onOpenEvent = { nav.navigate(Routes.event(it)) }, title = label, onBack = { nav.popBackStack() })
+                }
+                composable(Routes.COUNTRY_LOG, arguments = listOf(navArgument("cc") { type = NavType.StringType })) { e ->
+                    val cc = e.arguments?.getString("cc").orEmpty()
+                    val unknown = stringResource(UiR.string.unknown_country)
+                    val vm = viewModel(key = "logs:cc:$cc") { LogsViewModel(env.events, env.filters, LogScope.Country(cc)) }
+                    LogsScreen(
+                        vm,
+                        onOpenEvent = { nav.navigate(Routes.event(it)) },
+                        title = countryFlag(cc) + " " + countryDisplayName(cc, null, unknown),
+                        onBack = { nav.popBackStack() },
+                    )
+                }
+                composable(Routes.EVENT, arguments = listOf(navArgument("id") { type = NavType.LongType })) { e ->
+                    val id = e.arguments?.getLong("id") ?: 0L
+                    val vm = viewModel(key = "event:$id") { EventDetailViewModel(env.events, id) }
+                    EventDetailScreen(
+                        vm,
+                        onBack = { nav.popBackStack() },
+                        onOpenApp = { pkg, label -> nav.navigate(Routes.appLog(pkg, label)) },
+                        onOpenCountry = { cc -> nav.navigate(Routes.countryLog(cc)) },
+                    )
+                }
+                composable(Routes.SETTINGS) { SettingsScreen(env, onBack = { nav.popBackStack() }) }
+                composable(Routes.ABOUT) { AboutScreen(env, onBack = { nav.popBackStack() }) }
+            }
+        }
+    }
+
+    if (onboarding) {
+        OnboardingDialog(env, onDone = {
+            env.settings.update { it.copy(onboardingDone = true) }
+            onboarding = false
+        })
+    }
+}
+
+@Composable
+private fun statusText(state: CaptureState): String = when (state) {
+    is CaptureState.Running -> stringResource(
+        if (state.mode == CaptureMode.DNS) R.string.status_running_dns else R.string.status_running_full,
+    )
+    CaptureState.Starting -> stringResource(R.string.status_starting)
+    is CaptureState.Failed -> stringResource(R.string.status_failed)
+    CaptureState.Revoked -> stringResource(R.string.status_revoked)
+    CaptureState.Stopped -> stringResource(R.string.status_stopped)
+}
+
+@Composable
+private fun CaptureButton(state: CaptureState, onStart: () -> Unit, onStop: () -> Unit) {
+    when (state) {
+        is CaptureState.Running -> Button(
+            onClick = onStop,
+            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+        ) {
+            Icon(Icons.Filled.Stop, null)
+            Spacer(Modifier.width(4.dp))
+            Text(stringResource(R.string.action_stop))
+        }
+        CaptureState.Starting -> CircularProgressIndicator(Modifier.padding(8.dp))
+        else -> Button(onClick = onStart) {
+            Icon(Icons.Filled.PlayArrow, null)
+            Spacer(Modifier.width(4.dp))
+            Text(stringResource(R.string.action_start))
+        }
+    }
+}
+
+@Composable
+private fun OverflowMenu(nav: NavHostController) {
+    var open by remember { mutableStateOf(false) }
+    IconButton(onClick = { open = true }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.more)) }
+    DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.settings)) },
+            leadingIcon = { Icon(Icons.Filled.Settings, null) },
+            onClick = {
+                open = false
+                nav.navigate(Routes.SETTINGS)
+            },
+        )
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.about)) },
+            leadingIcon = { Icon(Icons.Filled.Info, null) },
+            onClick = {
+                open = false
+                nav.navigate(Routes.ABOUT)
+            },
+        )
+    }
+}

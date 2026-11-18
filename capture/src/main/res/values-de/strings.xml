@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vpn_session_name">NetMap (lokal)</string>
+    <string name="channel_capture">Erfassung</string>
+    <string name="channel_capture_desc">Sichtbar, solange NetMap Verbindungen aufzeichnet.</string>
+    <string name="channel_alerts">Neue Länder</string>
+    <string name="channel_alerts_desc">Eine App kontaktiert erstmals ein Land.</string>
+    <string name="notif_running_title">NetMap zeichnet auf</string>
+    <string name="notif_revoked_title">Aufzeichnung beendet</string>
+    <string name="notif_failed_title">Aufzeichnung fehlgeschlagen</string>
+    <string name="notif_revoked_text">Tippen, um neu zu starten.</string>
+    <string name="notif_new_country_title">%1$s: neues Land</string>
+    <string name="notif_new_country_text">%1$s hat erstmals %2$s kontaktiert.</string>
+    <string name="action_stop">Stopp</string>
+    <string name="action_restart">Neu starten</string>
+    <string name="mode_dns_short">DNS-Modus</string>
+    <string name="mode_full_short">Alle Verbindungen</string>
+    <plurals name="today_entries">
+        <item quantity="one">%d Eintrag heute</item>
+        <item quantity="other">%d Einträge heute</item>
+    </plurals>
+    <string name="active_flows">%d aktiv</string>
+    <string name="error_no_consent">VPN-Erlaubnis fehlt</string>
+    <string name="error_engine_stopped">Netzwerk-Engine angehalten</string>
+    <string name="app_unknown">Unbekannte App</string>
+    <string name="app_root">Root (System)</string>
+    <string name="app_android_system">Android-System</string>
+    <string name="app_dns">DNS-Resolver</string>
+    <string name="app_network_stack">Netzwerk-Stack</string>
+    <string name="app_shell">Shell (ADB)</string>
+    <string name="app_system_uid">System (UID %d)</string>
+</resources>

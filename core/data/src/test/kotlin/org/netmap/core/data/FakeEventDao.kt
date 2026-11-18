@@ -1,0 +1,49 @@
+package org.netmap.core.data
+
+import androidx.paging.PagingSource
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
+import org.netmap.core.data.db.AppCountry
+import org.netmap.core.data.db.EventDao
+import org.netmap.core.model.AppStat
+import org.netmap.core.model.ConnectionEvent
+import org.netmap.core.model.CountryStat
+import org.netmap.core.model.FlowStatus
+import org.netmap.core.model.PlaceAppStat
+
+/** Speicher-DAO für Repository-Tests. Die SQL-Abfragen selbst prüft der Instrumented-Test. */
+class FakeEventDao : EventDao {
+    val events = ArrayList<ConnectionEvent>()
+    private val countries = LinkedHashSet<Pair<String, String>>()
+
+    override suspend fun insertAll(events: List<ConnectionEvent>): List<Long> = events.map {
+        val id = this.events.size + 1L
+        this.events += it.copy(id = id)
+        id
+    }
+
+    override suspend fun updateFlow(id: Long, bytesOut: Long, bytesIn: Long, durationMs: Long, status: FlowStatus, sni: String?, domain: String?) {
+        val i = events.indexOfFirst { it.id == id }
+        if (i >= 0) events[i] = events[i].copy(bytesOut = bytesOut, bytesIn = bytesIn, durationMs = durationMs, status = status)
+    }
+
+    override suspend fun closeDanglingFlows() = 0
+    override suspend fun byId(id: Long) = events.firstOrNull { it.id == id }
+    override fun pagingSource(since: Long, allApps: Boolean, apps: List<String>, allCountries: Boolean, countries: List<String>, like: String, scopeApp: String?, scopeCountry: String?, hasArea: Boolean, minLat: Double, maxLat: Double, minLon: Double, maxLon: Double): PagingSource<Int, ConnectionEvent> = error("not used")
+    override suspend fun page(since: Long, allApps: Boolean, apps: List<String>, allCountries: Boolean, countries: List<String>, like: String, scopeApp: String?, scopeCountry: String?, hasArea: Boolean, minLat: Double, maxLat: Double, minLon: Double, maxLon: Double, limit: Int, offset: Int) = events.drop(offset).take(limit)
+    override fun placeStats(since: Long, allApps: Boolean, apps: List<String>, allCountries: Boolean, countries: List<String>, like: String, scopeApp: String?, scopeCountry: String?, hasArea: Boolean, minLat: Double, maxLat: Double, minLon: Double, maxLon: Double): Flow<List<PlaceAppStat>> = flowOf(emptyList())
+    override fun appStats(since: Long): Flow<List<AppStat>> = flowOf(emptyList())
+    override fun countryStats(since: Long): Flow<List<CountryStat>> = flowOf(emptyList())
+    override suspend fun topCountries(since: Long, limit: Int) = emptyList<CountryStat>()
+    override suspend fun countSince(since: Long) = events.count { it.timestamp >= since }
+    override fun observeCountSince(since: Long): Flow<Int> = flowOf(events.size)
+    override suspend fun deleteOlderThan(timestamp: Long): Int {
+        val n = events.count { it.timestamp < timestamp }
+        events.removeAll { it.timestamp < timestamp }
+        return n
+    }
+    override suspend fun clear() = events.clear()
+    override suspend fun insertAppCountry(entry: AppCountry): Long = if (countries.add(entry.packageName to entry.countryCode)) countries.size.toLong() else -1L
+    override suspend fun countriesOfApp(packageName: String) = countries.count { it.first == packageName }
+    override suspend fun clearAppCountries() = countries.clear()
+}

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="map_empty">No places yet. Start recording and use your phone as usual.</string>
+    <string name="map_empty_filtered">No places match the filter.</string>
+    <string name="map_toggle_lines">Show lines from my location</string>
+    <string name="map_size_count">Dot size: number of connections</string>
+    <string name="map_size_bytes">Dot size: amount of data</string>
+    <string name="dbip_attribution">IP geolocation by DB-IP</string>
+    <plurals name="place_apps">
+        <item quantity="one">%d app</item>
+        <item quantity="other">%d apps</item>
+    </plurals>
+    <plurals name="place_count">
+        <item quantity="one">%d place</item>
+        <item quantity="other">%d places</item>
+    </plurals>
+</resources>

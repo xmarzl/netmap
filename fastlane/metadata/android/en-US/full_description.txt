@@ -1,0 +1,18 @@
+<p>NetMap shows on a world map where your phone connects to – in real time, broken down by app, country, domain and time.</p>
+<p>It uses a local VPN on the device. <b>No data leaves your phone</b>: no account, no cloud, no tracking, no ads, no Google services. Root is not required.</p>
+<p><b>Two recording modes</b></p>
+<ul>
+<li><b>DNS only</b> (saves battery): only DNS lookups pass through the local VPN. NetMap sees which domains every app resolves.</li>
+<li><b>All connections</b>: all traffic runs through NetMap's own on-device network stack. You see every TCP, UDP and ICMP connection with ports, data volume, duration and the TLS server name (SNI).</li>
+</ul>
+<p><b>Features</b></p>
+<ul>
+<li>Map with one dot per destination; colour = app, size = number of connections or data volume; clustering when zoomed out; new connections pulse</li>
+<li>Optional animated lines from your approximate location (from your public IP, no GPS)</li>
+<li>Legend with all apps and countries, multi-select filter, sorting, time range (live, 1 h, 24 h, 7 days, all) and search</li>
+<li>Logs: overall, per app, per country, per place; details with whois links</li>
+<li>Export as CSV or JSON via the share menu; automatic clean-up</li>
+<li>Home screen widget and an optional warning when an app contacts a new country</li>
+</ul>
+<p><b>Limits</b>: In DNS mode, DNS over HTTPS and hard-coded IP addresses are invisible. Turn off „Private DNS“ for full coverage. Locations are approximate (IP geolocation).</p>
+<p>IP geolocation by DB-IP (CC BY 4.0), downloaded once on request. Map data © OpenStreetMap contributors.</p>

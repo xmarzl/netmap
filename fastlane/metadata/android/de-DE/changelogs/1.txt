@@ -1,0 +1,1 @@
+Erste Version: DNS-Modus, Erfassung aller Verbindungen, Karte, Legende, Logs, Export, Widget.

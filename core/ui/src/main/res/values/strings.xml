@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="unknown">Unknown</string>
+    <string name="unknown_country">Unknown country</string>
+    <string name="range_live">Live</string>
+    <string name="range_hour">1 h</string>
+    <string name="range_day">24 h</string>
+    <string name="range_week">7 days</string>
+    <string name="range_all">All</string>
+    <string name="filter_reset">Reset filter</string>
+    <plurals name="filters_active">
+        <item quantity="one">%d filter</item>
+        <item quantity="other">%d filters</item>
+    </plurals>
+    <plurals name="connections">
+        <item quantity="one">%d connection</item>
+        <item quantity="other">%d connections</item>
+    </plurals>
+</resources>

@@ -1,0 +1,18 @@
+package org.netmap.capture.record
+
+import java.net.InetAddress
+
+/** IP → zuletzt aufgelöste Domain. Begrenzte LRU-Tabelle, nur vom Recorder-Thread benutzt. */
+class DnsCache(private val maxEntries: Int = 20_000) {
+    private val map = object : LinkedHashMap<String, String>(1024, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?) = size > maxEntries
+    }
+
+    fun put(ip: InetAddress, domain: String) {
+        map[ip.hostAddress ?: return] = domain
+    }
+
+    fun get(ip: InetAddress): String? = map[ip.hostAddress]
+
+    val size: Int get() = map.size
+}

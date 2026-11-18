@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="logs_empty">Keine Einträge.</string>
+    <string name="search_hint">Domain, IP oder App suchen</string>
+    <string name="search_clear">Suche leeren</string>
+    <string name="export">Exportieren</string>
+    <string name="export_csv">Als CSV exportieren</string>
+    <string name="export_json">Als JSON exportieren</string>
+    <string name="export_share_title">NetMap-Log teilen</string>
+    <string name="export_failed">Export fehlgeschlagen</string>
+    <string name="back">Zurück</string>
+    <string name="detail_title">Details</string>
+    <string name="f_time">Zeit</string>
+    <string name="f_app">App</string>
+    <string name="f_uid">UID</string>
+    <string name="f_protocol">Protokoll</string>
+    <string name="f_direction">Richtung</string>
+    <string name="f_status">Status</string>
+    <string name="f_domain">Domain</string>
+    <string name="f_sni">Servername (SNI/Host)</string>
+    <string name="f_ip">IP-Adresse</string>
+    <string name="f_port">Port</string>
+    <string name="f_local_port">Lokaler Port</string>
+    <string name="f_bytes_out">Gesendet</string>
+    <string name="f_bytes_in">Empfangen</string>
+    <string name="f_duration">Dauer</string>
+    <string name="f_country">Land</string>
+    <string name="f_city">Stadt</string>
+    <string name="f_coordinates">Koordinaten (ungefähr)</string>
+    <string name="dir_out">Ausgehend</string>
+    <string name="dir_in">Eingehend</string>
+    <string name="status_resolved">Aufgelöst (DNS)</string>
+    <string name="status_active">Aktiv</string>
+    <string name="status_closed">Beendet</string>
+    <string name="whois_hint">Whois öffnet sich im Browser. NetMap selbst sendet nichts.</string>
+    <string name="whois_ip">Whois IP</string>
+    <string name="whois_domain">Whois Domain</string>
+    <string name="log_of_app">Log dieser App</string>
+    <string name="log_of_country">Log dieses Landes</string>
+</resources>

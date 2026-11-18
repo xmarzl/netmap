@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vpn_consent_denied">Ohne VPN-Erlaubnis kann NetMap nichts aufzeichnen.</string>
+    <string name="tab_map">Karte</string>
+    <string name="tab_logs">Logs</string>
+    <string name="tab_legend">Legende</string>
+    <string name="status_running_dns">Aufzeichnung · DNS-Modus</string>
+    <string name="status_running_full">Aufzeichnung · alle Verbindungen</string>
+    <string name="status_starting">Startet …</string>
+    <string name="status_failed">Fehler</string>
+    <string name="status_revoked">Vom System beendet</string>
+    <string name="status_stopped">Keine Aufzeichnung</string>
+    <string name="action_start">Start</string>
+    <string name="action_stop">Stopp</string>
+    <string name="action_retry">Erneut versuchen</string>
+    <string name="action_download">Herunterladen</string>
+    <string name="action_update">Jetzt aktualisieren</string>
+    <string name="action_delete">Löschen</string>
+    <string name="action_cancel">Abbrechen</string>
+    <string name="action_apply">Übernehmen</string>
+    <string name="action_open_settings">Einstellungen öffnen</string>
+    <string name="action_dismiss">Ausblenden</string>
+    <string name="action_next">Weiter</string>
+    <string name="action_done">Fertig</string>
+    <string name="more">Mehr</string>
+    <string name="settings">Einstellungen</string>
+    <string name="about">Über</string>
+    <string name="back">Zurück</string>
+
+    <string name="banner_failed">Aufzeichnung fehlgeschlagen: %1$s</string>
+    <string name="banner_revoked">Die Aufzeichnung wurde beendet – vielleicht hat ein anderes VPN übernommen.</string>
+    <string name="banner_geo_missing">Die Orts-Datenbank fehlt. Ohne sie gibt es keine Orte auf der Karte (Download ca. 60 MB, DB-IP Lite).</string>
+    <string name="banner_geo_downloading">Orts-Datenbank wird geladen … %1$d %%</string>
+    <string name="banner_geo_failed">Download fehlgeschlagen: %1$s</string>
+    <string name="banner_private_dns">Privates DNS ist eingeschaltet. Im DNS-Modus sieht NetMap dann wenige oder keine Abfragen. Für volle Abdeckung Privates DNS ausschalten.</string>
+
+    <string name="s_capture">Aufzeichnung</string>
+    <string name="mode_dns">Nur DNS (Phase 1, akkuschonend)</string>
+    <string name="mode_dns_desc">Nur DNS-Abfragen laufen durch das lokale VPN. Zeigt, welche Domains Apps auflösen. Fest eingebaute IPs und DNS über HTTPS bleiben unsichtbar.</string>
+    <string name="mode_full">Alle Verbindungen (Phase 2)</string>
+    <string name="mode_full_desc">Aller Verkehr läuft durch den Netzwerk-Stack von NetMap auf dem Gerät. Zeigt jede TCP/UDP/ICMP-Verbindung mit Ports, Datenmenge, Dauer und TLS-Servername.</string>
+    <string name="upstream_dns">Upstream-DNS-Server</string>
+    <string name="upstream_dns_hint">Nur IP-Adresse. Standard: Quad9 (9.9.9.9), gemeinnützig, ohne Logging.</string>
+    <string name="upstream_dns_invalid">Keine gültige IP-Adresse</string>
+    <string name="exclude_lan">Lokale Netze ausnehmen</string>
+    <string name="exclude_lan_desc">Heimnetz, Drucker und Chromecast funktionieren weiter direkt. Sie haben ohnehin keinen Ort auf der Karte.</string>
+    <string name="start_on_boot">Nach Neustart starten</string>
+    <string name="start_on_boot_desc">Startet die Aufzeichnung nach einem Neustart, wenn sie vorher lief.</string>
+    <string name="always_on">Durchgehend aktives VPN</string>
+    <string name="always_on_desc">Android-Einstellungen → VPN → NetMap → Durchgehend aktiv. Auf Xiaomi-Geräten am zuverlässigsten.</string>
+
+    <string name="s_data">Daten</string>
+    <string name="retention">Einträge löschen, älter als</string>
+    <string name="retention_forever">Nie</string>
+    <string name="retention_days">%1$d Tage</string>
+    <string name="new_country_alerts">Bei neuen Ländern warnen</string>
+    <string name="new_country_alerts_desc">Benachrichtigung, wenn eine App erstmals ein Land kontaktiert.</string>
+    <string name="clear_logs">Alle Logs löschen</string>
+    <string name="clear_logs_desc">Entfernt alle aufgezeichneten Einträge von diesem Gerät.</string>
+    <string name="clear_logs_confirm">Alle aufgezeichneten Einträge löschen? Das lässt sich nicht rückgängig machen.</string>
+
+    <string name="s_map">Karte</string>
+    <string name="show_lines">Animierte Linien</string>
+    <string name="show_lines_desc">Linien vom ungefähren eigenen Standort zu den Zielen.</string>
+    <string name="own_location">Ungefährer Standort aus öffentlicher IP</string>
+    <string name="own_location_desc">Kein GPS. NetMap fragt einmal OpenDNS (208.67.222.222) nach der öffentlichen IP und schlägt sie in der lokalen Datenbank nach. OpenDNS sieht dabei die IP, wie bei jeder Verbindung.</string>
+    <string name="size_by_bytes">Punktgröße nach Datenmenge</string>
+    <string name="size_by_bytes_desc">Aus: nach Anzahl Verbindungen.</string>
+
+    <string name="s_geo">Orts-Datenbank</string>
+    <string name="geo_missing">Nicht heruntergeladen.</string>
+    <string name="geo_ready">Stand %1$s · %2$s · geladen %3$s</string>
+    <string name="geo_source">Quelle: DB-IP „IP to City Lite“, CC BY 4.0. Direkt von db-ip.com geladen.</string>
+    <string name="geo_auto_update">Monatlich aktualisieren</string>
+    <string name="geo_auto_update_desc">Prüft beim App-Start, ob die Datenbank älter als einen Monat ist.</string>
+
+    <string name="s_device">Gerät &amp; Akku</string>
+    <string name="xiaomi_autostart">Xiaomi: Autostart</string>
+    <string name="xiaomi_autostart_desc">Muss an sein, sonst beendet HyperOS NetMap im Hintergrund und nach Neustart.</string>
+    <string name="battery">Akku-Einschränkungen</string>
+    <string name="battery_desc">Auf „Keine Einschränkungen“ stellen, sonst beendet das System die Aufzeichnung.</string>
+    <string name="battery_ok">Akkuoptimierung ist für NetMap aus.</string>
+    <string name="private_dns">Privates DNS</string>
+    <string name="private_dns_desc">Für volle Abdeckung im DNS-Modus ausschalten.</string>
+
+    <string name="s_performance">Leistung</string>
+    <string name="perf_not_running">Die Aufzeichnung läuft nicht.</string>
+    <string name="perf_uptime">Läuft seit</string>
+    <string name="perf_cpu">CPU-Zeit NetMap</string>
+    <string name="perf_packets">Pakete</string>
+    <string name="perf_bytes">Daten durch den Tunnel</string>
+    <string name="perf_flows">Verbindungen aktiv / gesamt</string>
+    <string name="perf_dns">DNS-Antworten</string>
+    <string name="perf_stored">Gespeicherte Einträge</string>
+    <string name="perf_hint">Die CPU-Zeit ist der beste Anhaltspunkt für den Akkuverbrauch. Genaue Werte: adb shell dumpsys batterystats org.netmap</string>
+
+    <string name="about_text">NetMap zeigt auf einer Weltkarte, wohin dein Handy Verbindungen aufbaut – nach App, Land, Domain und Zeit. Freie Software ohne Werbung.</string>
+    <string name="about_privacy_title">Datenschutz</string>
+    <string name="about_privacy">Kein Konto, keine Cloud, kein Tracking, keine Google-Dienste. Alle aufgezeichneten Daten bleiben auf diesem Gerät und sind von Sicherungen ausgenommen. NetMap selbst verbindet sich nur mit: db-ip.com (Datenbank-Download auf Wunsch), den Kachel-Servern von OpenStreetMap (Kartenbilder) und – nur wenn eingeschaltet – OpenDNS für die öffentliche IP.</string>
+    <string name="about_license_title">Lizenz</string>
+    <string name="about_license">GNU General Public License v3.0 oder neuer.</string>
+    <string name="about_sources_title">Datenquellen und Bibliotheken</string>
+    <string name="about_dbip_attribution">IP Geolocation by DB-IP (https://db-ip.com), lizenziert unter CC BY 4.0. Kartendaten © OpenStreetMap-Mitwirkende.</string>
+
+    <string name="ob_welcome_title">Willkommen bei NetMap</string>
+    <string name="ob_welcome_text">NetMap startet auf diesem Handy ein lokales VPN. Es wird nichts an einen Server geschickt – das VPN lässt NetMap nur sehen, wohin Apps sich verbinden. Die dauerhafte Benachrichtigung zeigt, wann aufgezeichnet wird.</string>
+    <string name="ob_allow_notifications">Benachrichtigungen erlauben</string>
+    <string name="ob_xiaomi_title">Xiaomi / HyperOS</string>
+    <string name="ob_xiaomi_text">HyperOS beendet Hintergrund-Apps sehr streng. Bitte: 1. Autostart einschalten. 2. Akkusparmodus auf „Keine Einschränkungen“ stellen.</string>
+    <string name="ob_battery_title">Akku</string>
+    <string name="ob_battery_text">NetMap von der Akkuoptimierung ausnehmen, damit die Aufzeichnung weiterläuft.</string>
+    <string name="ob_open_autostart">Autostart öffnen</string>
+    <string name="ob_open_battery">Akku-Einstellungen öffnen</string>
+    <string name="ob_always_on_text">Optional: NetMap als durchgehend aktives VPN einstellen. Dann startet Android es selbst neu.</string>
+    <string name="ob_open_vpn">VPN-Einstellungen öffnen</string>
+    <string name="ob_geo_title">Orts-Datenbank</string>
+    <string name="ob_geo_text">Für die Orte braucht NetMap die freie DB-IP-Datenbank (ca. 60 MB Download, ca. 130 MB auf dem Gerät). Sie wird einmal direkt von db-ip.com geladen.</string>
+    <string name="ob_geo_ready">Datenbank bereit.</string>
+
+    <string name="widget_running">zeichnet auf</string>
+    <string name="widget_stopped">gestoppt</string>
+    <plurals name="widget_today">
+        <item quantity="one">%d Verbindung heute</item>
+        <item quantity="other">%d Verbindungen heute</item>
+    </plurals>
+    <string name="widget_description">Start/Stopp, Verbindungen heute und Top-3-Länder</string>
+</resources>

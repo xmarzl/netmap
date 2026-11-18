@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vpn_session_name">NetMap (local)</string>
+    <string name="channel_capture">Capture</string>
+    <string name="channel_capture_desc">Shown while NetMap records connections.</string>
+    <string name="channel_alerts">New countries</string>
+    <string name="channel_alerts_desc">An app contacts a country for the first time.</string>
+    <string name="notif_running_title">NetMap is recording</string>
+    <string name="notif_revoked_title">Recording stopped</string>
+    <string name="notif_failed_title">Recording failed</string>
+    <string name="notif_revoked_text">Tap to start again.</string>
+    <string name="notif_new_country_title">%1$s: new country</string>
+    <string name="notif_new_country_text">%1$s contacted %2$s for the first time.</string>
+    <string name="action_stop">Stop</string>
+    <string name="action_restart">Restart</string>
+    <string name="mode_dns_short">DNS mode</string>
+    <string name="mode_full_short">All connections</string>
+    <plurals name="today_entries">
+        <item quantity="one">%d entry today</item>
+        <item quantity="other">%d entries today</item>
+    </plurals>
+    <string name="active_flows">%d active</string>
+    <string name="error_no_consent">VPN permission missing</string>
+    <string name="error_engine_stopped">Network engine stopped</string>
+    <string name="app_unknown">Unknown app</string>
+    <string name="app_root">Root (system)</string>
+    <string name="app_android_system">Android system</string>
+    <string name="app_dns">DNS resolver</string>
+    <string name="app_network_stack">Network stack</string>
+    <string name="app_shell">Shell (ADB)</string>
+    <string name="app_system_uid">System (UID %d)</string>
+</resources>
