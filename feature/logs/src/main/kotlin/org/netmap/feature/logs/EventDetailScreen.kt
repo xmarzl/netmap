@@ -36,15 +36,18 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.netmap.core.model.ConnectionEvent
+import org.netmap.core.model.ConnectionKinds
 import org.netmap.core.model.Direction
 import org.netmap.core.model.FlowStatus
 import org.netmap.core.model.Protocol
 import org.netmap.core.ui.AppIcon
+import org.netmap.core.ui.connectionKindLabel
 import org.netmap.core.ui.countryDisplayName
 import org.netmap.core.ui.countryFlag
 import org.netmap.core.ui.formatBytes
 import org.netmap.core.ui.formatDateTime
 import org.netmap.core.ui.formatDuration
+import org.netmap.core.ui.purposeLabel
 import java.util.Locale
 import org.netmap.core.ui.R as UiR
 
@@ -118,6 +121,7 @@ private fun DetailContent(
                 if (e.protocol != Protocol.DNS) {
                     Field(R.string.f_direction, stringResource(if (e.direction == Direction.OUTBOUND) R.string.dir_out else R.string.dir_in))
                 }
+                // Bytes und Dauer stehen im Block „Was wurde gesendet“ weiter unten.
                 Field(
                     R.string.f_status,
                     stringResource(
@@ -133,16 +137,35 @@ private fun DetailContent(
                 Field(R.string.f_ip, e.ip)
                 if (e.port > 0) Field(R.string.f_port, e.port.toString())
                 if (e.localPort > 0) Field(R.string.f_local_port, e.localPort.toString())
-                if (e.protocol != Protocol.DNS) {
-                    Field(R.string.f_bytes_out, formatBytes(e.bytesOut))
-                    Field(R.string.f_bytes_in, formatBytes(e.bytesIn))
-                    Field(R.string.f_duration, formatDuration(e.durationMs))
-                }
                 Field(R.string.f_country, countryFlag(e.countryCode) + " " + countryDisplayName(e.countryCode, e.countryName, unknown))
                 e.city?.let { Field(R.string.f_city, it) }
                 if (e.lat != null && e.lon != null) {
                     Field(R.string.f_coordinates, String.format(Locale.ROOT, "%.4f, %.4f", e.lat, e.lon))
                 }
+            }
+        }
+        if (e.protocol != Protocol.DNS) {
+            Spacer(Modifier.padding(12.dp))
+            Text(stringResource(R.string.sent_section), style = MaterialTheme.typography.titleSmall)
+            val kind = e.connectionKind
+            SelectionContainer {
+                Column {
+                    Field(R.string.f_target_name, e.displayHost)
+                    if (kind != null) Field(R.string.f_kind, connectionKindLabel(kind))
+                    e.alpn?.let { Field(R.string.f_alpn, it) }
+                    e.httpRequestLine?.let { Field(R.string.f_http_line, it) }
+                    e.purpose?.let { Field(R.string.f_purpose, purposeLabel(it)) }
+                    Field(R.string.f_bytes_out, formatBytes(e.bytesOut))
+                    Field(R.string.f_bytes_in, formatBytes(e.bytesIn))
+                    Field(R.string.f_duration, formatDuration(e.durationMs))
+                }
+            }
+            if (kind != null && kind in ConnectionKinds.ENCRYPTED) {
+                Text(
+                    stringResource(R.string.encrypted_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
         Spacer(Modifier.padding(8.dp))

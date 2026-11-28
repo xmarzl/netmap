@@ -37,4 +37,11 @@
     <string name="whois_domain">Whois Domain</string>
     <string name="log_of_app">Log dieser App</string>
     <string name="log_of_country">Log dieses Landes</string>
+    <string name="sent_section">Was wurde gesendet</string>
+    <string name="f_target_name">Zielname</string>
+    <string name="f_kind">Verbindungsart</string>
+    <string name="f_alpn">ALPN</string>
+    <string name="f_http_line">HTTP-Anfrage</string>
+    <string name="f_purpose">Zweck</string>
+    <string name="encrypted_hint">Inhalt ist verschlüsselt, nur Ziel und Menge sichtbar.</string>
 </resources>
