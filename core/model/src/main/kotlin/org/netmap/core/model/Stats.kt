@@ -114,6 +114,7 @@ fun List<PlaceAppStat>.toPlaces(): List<Place> =
         )
     }
 
+@JvmName("sortedAppsBy")
 fun List<AppStat>.sortedBy(order: SortOrder): List<AppStat> = when (order) {
     SortOrder.ALPHABETICAL -> sortedBy { it.appLabel.lowercase() }
     SortOrder.COUNT -> sortedByDescending { it.count }
@@ -122,6 +123,7 @@ fun List<AppStat>.sortedBy(order: SortOrder): List<AppStat> = when (order) {
     SortOrder.SCORE -> sortedByDescending { it.count }
 }
 
+@JvmName("sortedCountriesBy")
 fun List<CountryStat>.sortedBy(order: SortOrder, nameOf: (CountryStat) -> String): List<CountryStat> = when (order) {
     SortOrder.ALPHABETICAL -> sortedBy { nameOf(it).lowercase() }
     SortOrder.COUNT -> sortedByDescending { it.count }
@@ -130,6 +132,7 @@ fun List<CountryStat>.sortedBy(order: SortOrder, nameOf: (CountryStat) -> String
     SortOrder.SCORE -> sortedByDescending { it.count }
 }
 
+@JvmName("sortedServersBy")
 fun List<ServerStat>.sortedBy(order: SortOrder): List<ServerStat> = when (order) {
     SortOrder.ALPHABETICAL -> sortedBy { it.displayName.lowercase() }
     SortOrder.COUNT -> sortedByDescending { it.count }
@@ -138,6 +141,7 @@ fun List<ServerStat>.sortedBy(order: SortOrder): List<ServerStat> = when (order)
     SortOrder.SCORE -> sortedByDescending { it.count }
 }
 
+@JvmName("sortedScoredAppsBy")
 fun List<ScoredApp>.sortedBy(order: SortOrder): List<ScoredApp> = when (order) {
     SortOrder.ALPHABETICAL -> sortedBy { it.app.appLabel.lowercase() }
     SortOrder.COUNT -> sortedByDescending { it.app.count }

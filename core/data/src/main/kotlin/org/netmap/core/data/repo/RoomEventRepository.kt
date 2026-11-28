@@ -9,12 +9,18 @@ import kotlinx.coroutines.flow.map
 import org.netmap.core.data.db.AppCountry
 import org.netmap.core.data.db.EventDao
 import org.netmap.core.data.db.NetMapDatabase
+import org.netmap.core.model.AppPurposeStat
 import org.netmap.core.model.AppStat
 import org.netmap.core.model.ConnectionEvent
 import org.netmap.core.model.CountryStat
 import org.netmap.core.model.EventFilter
 import org.netmap.core.model.LogScope
 import org.netmap.core.model.Place
+import org.netmap.core.model.PurposeClassifier
+import org.netmap.core.model.PurposeStat
+import org.netmap.core.model.ServerAppStat
+import org.netmap.core.model.ServerKindStat
+import org.netmap.core.model.ServerStat
 import org.netmap.core.model.TimeRange
 import org.netmap.core.model.TodaySummary
 import org.netmap.core.model.toPlaces
@@ -28,8 +34,10 @@ class RoomEventRepository(
         val q = QueryArgs.of(filter, scope, now)
         return Pager(PagingConfig(pageSize = 60, enablePlaceholders = false)) {
             dao.pagingSource(
-                q.since, q.allApps, q.apps, q.allCountries, q.countries, q.like,
-                q.scopeApp, q.scopeCountry, q.hasArea, q.minLat, q.maxLat, q.minLon, q.maxLon,
+                q.since, q.allApps, q.apps, q.allCountries, q.countries,
+                q.allPurposes, q.purposes, q.allServers, q.servers,
+                q.like, q.scopeApp, q.scopeCountry, q.scopeServer,
+                q.hasArea, q.minLat, q.maxLat, q.minLon, q.maxLon,
             )
         }.flow
     }
@@ -37,14 +45,35 @@ class RoomEventRepository(
     override fun places(filter: EventFilter, now: Long): Flow<List<Place>> {
         val q = QueryArgs.of(filter, LogScope.All, now)
         return dao.placeStats(
-            q.since, q.allApps, q.apps, q.allCountries, q.countries, q.like,
-            q.scopeApp, q.scopeCountry, q.hasArea, q.minLat, q.maxLat, q.minLon, q.maxLon,
+            q.since, q.allApps, q.apps, q.allCountries, q.countries,
+            q.allPurposes, q.purposes, q.allServers, q.servers,
+            q.like, q.scopeApp, q.scopeCountry, q.scopeServer,
+            q.hasArea, q.minLat, q.maxLat, q.minLon, q.maxLon,
         ).map { it.toPlaces() }
     }
 
     override fun appStats(range: TimeRange, now: Long): Flow<List<AppStat>> = dao.appStats(range.since(now))
 
+    override fun appPurposeStats(range: TimeRange, now: Long): Flow<List<AppPurposeStat>> =
+        dao.appPurposeStats(range.since(now))
+
     override fun countryStats(range: TimeRange, now: Long): Flow<List<CountryStat>> = dao.countryStats(range.since(now))
+
+    override fun serverStats(filter: EventFilter, now: Long): Flow<List<ServerStat>> {
+        val q = QueryArgs.of(filter, LogScope.All, now)
+        return dao.serverStats(
+            q.since, q.allApps, q.apps, q.allCountries, q.countries,
+            q.allPurposes, q.purposes, q.allServers, q.servers,
+            q.like, q.scopeApp, q.scopeCountry, q.scopeServer,
+            q.hasArea, q.minLat, q.maxLat, q.minLon, q.maxLon,
+        )
+    }
+
+    override fun appsOfCountry(countryCode: String, range: TimeRange, now: Long): Flow<List<AppStat>> =
+        dao.appsOfCountry(countryCode, range.since(now), PEEK_LIMIT)
+
+    override fun serversOfCountry(countryCode: String, range: TimeRange, now: Long): Flow<List<ServerStat>> =
+        dao.serversOfCountry(countryCode, range.since(now), PEEK_LIMIT)
 
     override fun observeCountSince(since: Long): Flow<Int> = dao.observeCountSince(since)
 
@@ -52,6 +81,26 @@ class RoomEventRepository(
 
     override suspend fun todaySummary(dayStart: Long): TodaySummary =
         TodaySummary(dao.countSince(dayStart), dao.topCountries(dayStart, 3))
+
+    override suspend fun serverDetail(serverKey: String): ServerStat? = dao.serverDetail(serverKey)
+
+    override suspend fun serverKinds(serverKey: String): List<ServerKindStat> = dao.serverKinds(serverKey)
+
+    override suspend fun serverApps(serverKey: String): List<ServerAppStat> = dao.serverApps(serverKey)
+
+    override suspend fun purposesOfApp(packageName: String, range: TimeRange, now: Long): List<PurposeStat> =
+        dao.purposesOfApp(packageName, range.since(now))
+
+    override suspend fun backfillPurposes(classifier: PurposeClassifier): Int {
+        var changed = 0
+        // Erst die Zeilen ohne Zielnamen auf den Standard-Zweck setzen …
+        changed += dao.updatePurposeOfNameless(org.netmap.core.model.Purpose.OTHER.name)
+        // … dann die benannten Zielnamen klassifizieren (SNI vor DNS-Name, wie beim Aufzeichnen).
+        for (name in dao.namesWithoutPurpose()) {
+            changed += dao.updatePurpose(name, classifier.classify(name).name)
+        }
+        return changed
+    }
 
     override suspend fun export(
         filter: EventFilter,
@@ -63,8 +112,10 @@ class RoomEventRepository(
         var offset = 0
         while (true) {
             val chunk = dao.page(
-                q.since, q.allApps, q.apps, q.allCountries, q.countries, q.like,
-                q.scopeApp, q.scopeCountry, q.hasArea, q.minLat, q.maxLat, q.minLon, q.maxLon, EXPORT_CHUNK, offset,
+                q.since, q.allApps, q.apps, q.allCountries, q.countries,
+                q.allPurposes, q.purposes, q.allServers, q.servers,
+                q.like, q.scopeApp, q.scopeCountry, q.scopeServer,
+                q.hasArea, q.minLat, q.maxLat, q.minLon, q.maxLon, EXPORT_CHUNK, offset,
             )
             if (chunk.isEmpty()) break
             sink(chunk)
@@ -79,7 +130,12 @@ class RoomEventRepository(
     override suspend fun updateFlows(updates: List<FlowUpdate>) {
         if (updates.isEmpty()) return
         val block: suspend () -> Unit = {
-            for (u in updates) dao.updateFlow(u.id, u.bytesOut, u.bytesIn, u.durationMs, u.status, u.sni, u.domain)
+            for (u in updates) {
+                dao.updateFlow(
+                    u.id, u.bytesOut, u.bytesIn, u.durationMs, u.status, u.sni, u.domain,
+                    u.alpn, u.httpRequestLine, u.purpose?.name,
+                )
+            }
         }
         if (db != null) db.withTransaction { block() } else block()
     }
@@ -101,6 +157,9 @@ class RoomEventRepository(
 
     private companion object {
         const val EXPORT_CHUNK = 2000
+
+        /** Länge der kurzen Listen (Apps, Server) auf der Länder-Seite. */
+        const val PEEK_LIMIT = 5
     }
 }
 
@@ -111,9 +170,14 @@ internal data class QueryArgs(
     val apps: List<String>,
     val allCountries: Boolean,
     val countries: List<String>,
+    val allPurposes: Boolean,
+    val purposes: List<String>,
+    val allServers: Boolean,
+    val servers: List<String>,
     val like: String,
     val scopeApp: String?,
     val scopeCountry: String?,
+    val scopeServer: String?,
     val hasArea: Boolean,
     val minLat: Double,
     val maxLat: Double,
@@ -129,9 +193,14 @@ internal data class QueryArgs(
                 apps = filter.apps.toList(),
                 allCountries = filter.countries.isEmpty(),
                 countries = filter.countries.toList(),
+                allPurposes = filter.purposes.isEmpty(),
+                purposes = filter.purposes.map { it.name },
+                allServers = filter.servers.isEmpty(),
+                servers = filter.servers.toList(),
                 like = likePattern(filter.query),
                 scopeApp = (scope as? LogScope.App)?.packageName,
                 scopeCountry = (scope as? LogScope.Country)?.countryCode,
+                scopeServer = (scope as? LogScope.Server)?.key,
                 hasArea = area != null,
                 minLat = area?.minLat ?: 0.0,
                 maxLat = area?.maxLat ?: 0.0,
