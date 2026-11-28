@@ -15,6 +15,7 @@
     <string name="legend_empty">Nothing recorded in this time range.</string>
     <string name="open_log">Open log</string>
     <string name="open_details">Details</string>
+    <string name="back">Back</string>
     <string name="server_detail_title">Server</string>
     <string name="f_ips">IP addresses</string>
     <string name="f_purpose">Purpose</string>
