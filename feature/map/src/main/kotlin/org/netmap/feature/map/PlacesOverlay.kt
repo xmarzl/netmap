@@ -12,36 +12,51 @@ import org.netmap.core.ui.appColor
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Overlay
-import kotlin.math.PI
+import java.util.concurrent.Executors
 import kotlin.math.floor
 import kotlin.math.hypot
-import kotlin.math.ln
-import kotlin.math.log10
-import kotlin.math.min
-import kotlin.math.sin
-import kotlin.math.sqrt
 
 /**
- * Zeichnet alle Orte als Punkte (Farbe = häufigste App, Größe = Anzahl oder Datenmenge).
- * Beim Herauszoomen werden nahe Punkte pro ganzzahliger Zoomstufe zu Clustern zusammengefasst –
- * einmal pro Stufe und Datenstand, nicht pro Frame. Neue Verbindungen pulsieren kurz auf.
+ * Zeichnet die Orte als Punkte (Farbe = häufigste App, Größe = Anzahl oder Datenmenge).
+ * Die Cluster- und Index-Logik steckt in [PlaceClusterEngine] (rein, JVM-testbar):
+ *
+ *  – Pro Frame werden nur die Cluster des sichtbaren Ausschnitts + Rand gezeichnet
+ *    (Raster-Lookup), nie alle Orte.
+ *  – Bei großen Ortslisten baut ein Hintergrund-Thread den Index; das Ergebnis wird
+ *    atomar (volatile) übernommen. Kleine Listen bauen synchron.
+ *  – Neue Daten werden höchstens alle [REBUILD_MS] ms eingebaut (Drossel).
+ *  – Mehr als [PlaceClusterEngine.MAX_VISIBLE] sichtbare Punkte: die Zellgröße
+ *    („stärker clustern“) wird verdoppelt – ebenfalls gedrosselt.
+ *  – Linien und Pulse nur für sichtbare Punkte; höchstens [MAX_PULSES] Pulse gleichzeitig.
+ *  – Keine Objekt-Allokation pro Frame: Paints, Path, Points, GeoPoint und die
+ *    sichtbare Liste werden wiederverwendet, Labels sind im Cluster gebacken.
  */
 class PlacesOverlay(
     private val density: Float,
     private val onPlacesTap: (List<Place>) -> Unit,
 ) : Overlay() {
 
-    private class Cluster(val lead: Place, val members: List<Place>, val geo: GeoPoint, val count: Int, val bytes: Long)
+    /** Bauauftrag für den Hintergrund-Thread (unveränderlich). */
+    private class BuildRequest(
+        val places: List<Place>,
+        val zoom: Int,
+        val cellPx: Double,
+        val sizeByBytes: Boolean,
+        val pulses: Map<Long, Long>,
+    )
 
     private var places: List<Place> = emptyList()
-    private var clusters: List<Cluster> = emptyList()
-    private var clusterZoom = -1
-    private var initialized = false
+    private var uiEngine = PlaceClusterEngine.EMPTY
+    private var pendingData: List<Place>? = null
+    private var pendingSizeByBytes = false
+    private var lastDataBuildAt = 0L
+    private var lastAdaptAt = 0L
 
     var sizeByBytes = false
         set(v) {
+            if (field == v) return
             field = v
-            clusterZoom = -1
+            pendingSizeByBytes = true
         }
     var showLines = false
     var origin: GeoPoint? = null
@@ -72,43 +87,87 @@ class PlacesOverlay(
     private val path = Path()
     private val pt = Point()
     private val pt2 = Point()
+    private val tmpGeo = GeoPoint(0.0, 0.0)
     private var dashPhase = 0f
+    private val visibleClusters = ArrayList<PlaceClusterEngine.Cluster>(512)
+
+    // Hintergrund-Bau: Ergebnis atomar übernehmen (volatile), nie geteilt.
+    @Volatile
+    private var builtEngine: PlaceClusterEngine? = null
+
+    @Volatile
+    private var buildRequest: BuildRequest? = null
+    private var buildQueued = false
+    private val executor = Executors.newSingleThreadExecutor { r ->
+        Thread(r, "netmap-cluster").apply { isDaemon = true }
+    }
 
     fun setPlaces(list: List<Place>, now: Long = System.currentTimeMillis()) {
         for (p in list) {
-            val k = key(p)
+            val k = PlaceClusterEngine.keyOf(p)
             val prev = lastSeen[k]
             val isNew = if (prev == null) initialized && now - p.lastSeen < PULSE_WINDOW_MS else p.lastSeen > prev
             if (isNew) pulseStart[k] = now
             lastSeen[k] = p.lastSeen
         }
         initialized = true
-        places = list
-        clusterZoom = -1
+        pendingData = list
     }
+
+    private var initialized = false
 
     override fun draw(c: Canvas, map: MapView, shadow: Boolean) {
         if (shadow) return
-        val proj = map.projection
-        val z = floor(proj.zoomLevel).toInt()
-        if (z != clusterZoom) {
-            clusters = cluster(places, z)
-            clusterZoom = z
-        }
         val now = System.currentTimeMillis()
-        var animate = false
+        builtEngine?.let {
+            uiEngine = it
+            builtEngine = null
+        }
 
+        val proj = map.projection
+        val z = floor(proj.zoomLevelDouble).toInt()
+
+        // 1) Neubau, wenn nötig: Zoomstufe, Größenmodus oder (gedrosselt) neue Daten.
+        val data = pendingData
+        if (data != null && data === uiEngine.places) pendingData = null // unveränderte Liste
+        val hasNewData = data != null && data !== uiEngine.places
+        if (z != uiEngine.zoom || pendingSizeByBytes || (hasNewData && (lastDataBuildAt == 0L || now - lastDataBuildAt >= REBUILD_MS))) {
+            if (hasNewData) places = data!!
+            pendingData = null
+            pendingSizeByBytes = false
+            lastDataBuildAt = now
+            build(z, uiEngine.cellPx)
+        }
+
+        // 2) Sichtbare Cluster über den Raster-Lookup bestimmen (kein Lauf über alle Orte).
+        val bb = map.boundingBox
+        uiEngine.visible(
+            bb.latSouth, bb.lonWest, bb.latNorth, bb.lonEast,
+            MARGIN_PX + uiEngine.cellPx, visibleClusters,
+        )
+
+        // 3) Zu viele sichtbare Punkte → stärker clustern (gedrosselt); deutlich weniger → verfeinern.
+        val n = visibleClusters.size
+        if (n > PlaceClusterEngine.MAX_VISIBLE && uiEngine.cellPx < PlaceClusterEngine.MAX_CELL) {
+            adapt(z, uiEngine.cellPx * 2, now)
+        } else if (n < PlaceClusterEngine.MAX_VISIBLE / 4 && uiEngine.cellPx > PlaceClusterEngine.CELL) {
+            adapt(z, uiEngine.cellPx / 2, now)
+        }
+
+        // 4) Zeichnen – nur über die sichtbaren Cluster, mit wiederverwendeten Objekten.
+        var animate = false
         val o = origin
-        if (showLines && o != null && clusters.isNotEmpty()) {
+        if (showLines && o != null && visibleClusters.isNotEmpty()) {
             proj.toPixels(o, pt)
             dashPhase = (dashPhase - 1.2f * density) % (24f * density)
             line.pathEffect = DashPathEffect(floatArrayOf(6f * density, 6f * density), dashPhase)
-            for (cl in clusters) {
-                proj.toPixels(cl.geo, pt2)
+            for (cl in visibleClusters) {
+                tmpGeo.latitude = cl.lat
+                tmpGeo.longitude = cl.lon
+                proj.toPixels(tmpGeo, pt2)
                 val dx = (pt2.x - pt.x).toFloat()
                 val dy = (pt2.y - pt.y).toFloat()
-                val d = hypot(dx, dy)
-                if (d < 4 * density) continue
+                if (hypot(dx, dy) < 4 * density) continue
                 // Bogen: Kontrollpunkt senkrecht zur Verbindungslinie versetzt
                 val mx = pt.x + dx / 2 - dy * 0.2f
                 val my = pt.y + dy / 2 + dx * 0.2f
@@ -123,28 +182,37 @@ class PlacesOverlay(
             animate = true
         }
 
-        for (cl in clusters) {
-            proj.toPixels(cl.geo, pt)
-            val r = radius(cl)
-            val color = appColor(cl.lead.topPackage)
-            for (m in cl.members) {
-                val start = pulseStart[key(m)] ?: continue
-                val t = (now - start) / PULSE_MS.toFloat()
-                if (t >= 1f) {
-                    pulseStart.remove(key(m))
-                    continue
+        if (pulseStart.isNotEmpty()) {
+            val it = pulseStart.entries.iterator()
+            while (it.hasNext()) if (now - it.next().value >= PULSE_MS) it.remove()
+        }
+
+        var pulses = 0
+        val labelMin = 9f * density
+        // Zwei Durchgänge: kleine zuerst, große (mit Label) zuletzt – große Punkte oben.
+        for (pass in 0..1) {
+            for (cl in visibleClusters) {
+                tmpGeo.latitude = cl.lat
+                tmpGeo.longitude = cl.lon
+                proj.toPixels(tmpGeo, pt)
+                val r = cl.radiusPx * density
+                if ((pass == 0) != (r < labelMin)) continue
+                val color = appColor(cl.lead.topPackage)
+                val start = cl.pulseStart
+                if (pulses < MAX_PULSES && start > 0) {
+                    val t = (now - start) / PULSE_MS.toFloat()
+                    if (t >= 0f && t <= 1f) {
+                        pulse.color = color
+                        pulse.alpha = ((1f - t) * 255).toInt()
+                        c.drawCircle(pt.x.toFloat(), pt.y.toFloat(), r + t * 22f * density, pulse)
+                        pulses++
+                        animate = true
+                    }
                 }
-                pulse.color = color
-                pulse.alpha = ((1f - t) * 255).toInt()
-                c.drawCircle(pt.x.toFloat(), pt.y.toFloat(), r + t * 22f * density, pulse)
-                animate = true
-                break
-            }
-            fill.color = (color and 0x00FFFFFF) or 0xE6000000.toInt()
-            c.drawCircle(pt.x.toFloat(), pt.y.toFloat(), r, fill)
-            c.drawCircle(pt.x.toFloat(), pt.y.toFloat(), r, ring)
-            if (r >= 9f * density) {
-                c.drawText(shortCount(cl.count), pt.x.toFloat(), pt.y + label.textSize / 3, label)
+                fill.color = (color and 0x00FFFFFF) or 0xE6000000.toInt()
+                c.drawCircle(pt.x.toFloat(), pt.y.toFloat(), r, fill)
+                c.drawCircle(pt.x.toFloat(), pt.y.toFloat(), r, ring)
+                if (r >= labelMin) c.drawText(cl.label, pt.x.toFloat(), pt.y + label.textSize / 3, label)
             }
         }
         if (animate) map.postInvalidateOnAnimation()
@@ -152,61 +220,71 @@ class PlacesOverlay(
 
     override fun onSingleTapConfirmed(e: MotionEvent, map: MapView): Boolean {
         val proj = map.projection
-        var best: Cluster? = null
+        var best: PlaceClusterEngine.Cluster? = null
         var bestDist = Float.MAX_VALUE
-        for (cl in clusters) {
-            proj.toPixels(cl.geo, pt)
+        for (cl in visibleClusters) {
+            tmpGeo.latitude = cl.lat
+            tmpGeo.longitude = cl.lon
+            proj.toPixels(tmpGeo, pt)
             val d = hypot(e.x - pt.x, e.y - pt.y)
-            if (d <= radius(cl) + 10 * density && d < bestDist) {
+            if (d <= cl.radiusPx * density + 10 * density && d < bestDist) {
                 best = cl
                 bestDist = d
             }
         }
         val hit = best ?: return false
         // Weit herausgezoomt: hineinzoomen. Sonst (z. B. mehrere Orte einer Stadt) direkt das Sheet.
-        if (hit.members.size > 1 && proj.zoomLevel < ZOOM_IN_BELOW) {
-            map.controller.animateTo(hit.geo, min(proj.zoomLevel + 2.5, map.maxZoomLevel), 400L)
+        if (hit.members.size > 1 && proj.zoomLevelDouble < ZOOM_IN_BELOW) {
+            map.controller.animateTo(GeoPoint(hit.lat, hit.lon), kotlin.math.min(proj.zoomLevelDouble + 2.5, map.maxZoomLevel), 400L)
         } else {
             onPlacesTap(hit.members)
         }
         return true
     }
 
-    private fun radius(cl: Cluster): Float {
-        val v = if (sizeByBytes) log10(cl.bytes.toDouble() + 1) * 2.4 else sqrt(cl.count.toDouble()) * 1.6
-        return (6.0 + v).coerceIn(6.0, 30.0).toFloat() * density
+    /** Stößt einen (gedrosselten) Neubau mit geänderter Zellgröße an. */
+    private fun adapt(zoom: Int, cellPx: Double, now: Long) {
+        if (now - lastAdaptAt < REBUILD_MS) return
+        lastAdaptAt = now
+        build(zoom, cellPx)
     }
 
-    private fun cluster(list: List<Place>, zoom: Int): List<Cluster> {
-        if (list.isEmpty()) return emptyList()
-        val scale = 256.0 * (1 shl zoom.coerceIn(0, 22))
-        val cells = HashMap<Long, MutableList<Place>>()
-        for (p in list) {
-            val x = (p.lon + 180.0) / 360.0 * scale
-            val s = sin(p.lat * PI / 180.0).coerceIn(-0.9999, 0.9999)
-            val y = (0.5 - ln((1 + s) / (1 - s)) / (4 * PI)) * scale
-            val k = (floor(x / CELL).toLong() shl 32) or (floor(y / CELL).toLong() and 0xFFFFFFFFL)
-            cells.getOrPut(k) { ArrayList(2) } += p
+    /** Baut die Engine – synchron bei kleinen Listen, sonst im Hintergrund (Ergebnis atomar). */
+    private fun build(zoom: Int, cellPx: Double) {
+        val req = BuildRequest(places, zoom, cellPx, sizeByBytes, HashMap(pulseStart))
+        if (places.size <= PlaceClusterEngine.SYNC_LIMIT) {
+            uiEngine = PlaceClusterEngine.build(req.places, req.zoom, req.cellPx, req.sizeByBytes, req.pulses)
+            return
         }
-        return cells.values.map { members ->
-            val lead = members.maxBy { if (sizeByBytes) it.bytes else it.count.toLong() }
-            Cluster(lead, members, GeoPoint(lead.lat, lead.lon), members.sumOf { it.count }, members.sumOf { it.bytes })
-        }.sortedBy { it.count } // große zuletzt, also oben
+        buildRequest = req
+        if (buildQueued) return
+        buildQueued = true
+        executor.execute {
+            try {
+                val r = buildRequest
+                if (r != null) {
+                    builtEngine = PlaceClusterEngine.build(r.places, r.zoom, r.cellPx, r.sizeByBytes, r.pulses)
+                    buildRequest = null
+                }
+            } catch (e: Exception) {
+                android.util.Log.w("PlacesOverlay", "Index-Bau fehlgeschlagen", e)
+            } finally {
+                buildQueued = false
+            }
+        }
     }
 
-    private fun key(p: Place): Long = (p.lat.toBits() * 31) xor p.lon.toBits()
-
-    private fun shortCount(n: Int): String = when {
-        n < 1000 -> n.toString()
-        n < 10_000 -> "%.1fk".format(n / 1000.0)
-        n < 1_000_000 -> "${n / 1000}k"
-        else -> "${n / 1_000_000}M"
+    override fun onDetach(mapView: MapView) {
+        executor.shutdown()
+        super.onDetach(mapView)
     }
 
     private companion object {
-        const val CELL = 44.0
         const val ZOOM_IN_BELOW = 6.0
         const val PULSE_MS = 1500L
         const val PULSE_WINDOW_MS = 10_000L
+        const val MAX_PULSES = 30
+        const val REBUILD_MS = 500L
+        const val MARGIN_PX = 100.0
     }
 }
