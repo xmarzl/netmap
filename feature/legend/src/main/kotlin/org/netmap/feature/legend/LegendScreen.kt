@@ -1,5 +1,6 @@
 package org.netmap.feature.legend
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -13,9 +14,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -37,20 +40,26 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import org.netmap.core.model.AppStat
 import org.netmap.core.model.CountryStat
+import org.netmap.core.model.Purpose
+import org.netmap.core.model.ScoredApp
+import org.netmap.core.model.ServerStat
 import org.netmap.core.model.SortOrder
 import org.netmap.core.model.TimeRange
+import org.netmap.core.model.TrackerScore
 import org.netmap.core.model.sortedBy
 import org.netmap.core.ui.AppDot
 import org.netmap.core.ui.AppIcon
+import org.netmap.core.ui.PurposeChip
 import org.netmap.core.ui.countryDisplayName
 import org.netmap.core.ui.countryFlag
 import org.netmap.core.ui.formatBytes
+import org.netmap.core.ui.purposeLabel
 import org.netmap.core.ui.timeRangeLabel
 import org.netmap.core.ui.R as UiR
 
@@ -60,16 +69,21 @@ fun LegendScreen(
     vm: LegendViewModel,
     onOpenAppLog: (packageName: String, label: String) -> Unit,
     onOpenCountryLog: (countryCode: String) -> Unit,
+    onOpenServerLog: (serverKey: String, name: String) -> Unit,
+    onOpenServerDetail: (serverKey: String) -> Unit,
+    onOpenCountryDetail: (countryCode: String) -> Unit,
 ) {
     val filter by vm.filter.collectAsStateWithLifecycle()
     val sort by vm.sort.collectAsStateWithLifecycle()
-    val apps by vm.apps.collectAsStateWithLifecycle()
+    val apps by vm.scoredApps.collectAsStateWithLifecycle()
     val countriesRaw by vm.countries.collectAsStateWithLifecycle()
+    val servers by vm.servers.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val unknown = stringResource(UiR.string.unknown_country)
     val countries = remember(countriesRaw, sort) {
         countriesRaw.sortedBy(sort) { countryDisplayName(it.countryCode, it.countryName, unknown) }
     }
+    val sortEntries = if (tab == 0) SortOrder.entries else SortOrder.entries.filter { it != SortOrder.SCORE }
 
     Column(Modifier.fillMaxSize()) {
         OutlinedTextField(
@@ -96,24 +110,23 @@ fun LegendScreen(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(stringResource(R.string.sort_label), style = MaterialTheme.typography.labelMedium)
-            SortOrder.entries.filter { it == SortOrder.ALPHABETICAL || it == SortOrder.COUNT || it == SortOrder.BYTES }.forEach { s ->
+            Text(stringResource(R.string.purpose_label), style = MaterialTheme.typography.labelMedium)
+            Purpose.entries.forEach { p ->
                 FilterChip(
-                    selected = sort == s,
-                    onClick = { vm.setSort(s) },
-                    label = {
-                        Text(
-                            stringResource(
-                                when (s) {
-                                    SortOrder.ALPHABETICAL -> R.string.sort_alpha
-                                    SortOrder.COUNT -> R.string.sort_count
-                                    SortOrder.BYTES -> R.string.sort_bytes
-                                    else -> R.string.sort_count
-                                },
-                            ),
-                        )
-                    },
+                    selected = p in filter.purposes,
+                    onClick = { vm.togglePurpose(p) },
+                    label = { Text(purposeLabel(p)) },
                 )
+            }
+        }
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(stringResource(R.string.sort_label), style = MaterialTheme.typography.labelMedium)
+            sortEntries.forEach { s ->
+                FilterChip(selected = sort == s, onClick = { vm.setSort(s) }, label = { Text(sortLabel(s)) })
             }
             if (filter.isActive) TextButton(onClick = vm::reset) { Text(stringResource(UiR.string.filter_reset)) }
         }
@@ -124,21 +137,54 @@ fun LegendScreen(
             Tab(selected = tab == 1, onClick = { tab = 1 }, text = {
                 Text(stringResource(R.string.tab_countries, countries.size) + selectedSuffix(filter.countries.size))
             })
+            Tab(selected = tab == 2, onClick = { tab = 2 }, text = {
+                Text(stringResource(R.string.tab_servers, servers.size) + selectedSuffix(filter.servers.size))
+            })
         }
-        if (tab == 0) {
-            if (apps.isEmpty()) Empty()
-            LazyColumn(Modifier.fillMaxSize()) {
-                items(apps, key = { it.packageName }) { a ->
-                    AppRow(a, a.packageName in filter.apps, { vm.toggleApp(a.packageName) }, { onOpenAppLog(a.packageName, a.appLabel) })
-                    HorizontalDivider()
+        when (tab) {
+            0 -> {
+                if (apps.isEmpty()) Empty()
+                LazyColumn(Modifier.fillMaxSize()) {
+                    items(apps, key = { it.app.packageName }) { a ->
+                        AppRow(
+                            a,
+                            a.app.packageName in filter.apps,
+                            { vm.toggleApp(a.app.packageName) },
+                            { onOpenAppLog(a.app.packageName, a.app.appLabel) },
+                        )
+                        HorizontalDivider()
+                    }
                 }
             }
-        } else {
-            if (countries.isEmpty()) Empty()
-            LazyColumn(Modifier.fillMaxSize()) {
-                items(countries, key = { it.countryCode }) { c ->
-                    CountryRow(c, c.countryCode in filter.countries, unknown, { vm.toggleCountry(c.countryCode) }, { onOpenCountryLog(c.countryCode) })
-                    HorizontalDivider()
+            1 -> {
+                if (countries.isEmpty()) Empty()
+                LazyColumn(Modifier.fillMaxSize()) {
+                    items(countries, key = { it.countryCode }) { c ->
+                        CountryRow(
+                            c,
+                            c.countryCode in filter.countries,
+                            unknown,
+                            { vm.toggleCountry(c.countryCode) },
+                            { onOpenCountryLog(c.countryCode) },
+                            { onOpenCountryDetail(c.countryCode) },
+                        )
+                        HorizontalDivider()
+                    }
+                }
+            }
+            else -> {
+                if (servers.isEmpty()) Empty()
+                LazyColumn(Modifier.fillMaxSize()) {
+                    items(servers, key = { it.serverKey }) { s ->
+                        ServerRow(
+                            s,
+                            s.serverKey in filter.servers,
+                            { vm.toggleServer(s.serverKey) },
+                            { onOpenServerLog(s.serverKey, s.displayName) },
+                            { onOpenServerDetail(s.serverKey) },
+                        )
+                        HorizontalDivider()
+                    }
                 }
             }
         }
@@ -154,22 +200,50 @@ private fun Empty() {
 }
 
 @Composable
-private fun AppRow(a: AppStat, selected: Boolean, onToggle: () -> Unit, onLog: () -> Unit) {
+private fun sortLabel(s: SortOrder): String = stringResource(
+    when (s) {
+        SortOrder.ALPHABETICAL -> R.string.sort_alpha
+        SortOrder.COUNT -> R.string.sort_count
+        SortOrder.BYTES -> R.string.sort_bytes
+        SortOrder.LAST_SEEN -> R.string.sort_last_seen
+        SortOrder.SCORE -> R.string.sort_score
+    },
+)
+
+@Composable
+private fun AppRow(a: ScoredApp, selected: Boolean, onToggle: () -> Unit, onLog: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(start = 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Checkbox(checked = selected, onCheckedChange = { onToggle() })
-        AppIcon(a.packageName, size = 32.dp)
+        AppIcon(a.app.packageName, size = 32.dp)
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
-            Text(a.appLabel, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(stats(a.count, a.bytes), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(a.app.appLabel, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(stats(a.app.count, a.app.bytes), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        AppDot(a.packageName)
+        ScoreBadge(a.trackerScore)
+        Spacer(Modifier.width(6.dp))
+        AppDot(a.app.packageName)
         IconButton(onClick = onLog) { Icon(Icons.AutoMirrored.Filled.List, stringResource(R.string.open_log)) }
     }
 }
 
 @Composable
-private fun CountryRow(c: CountryStat, selected: Boolean, unknown: String, onToggle: () -> Unit, onLog: () -> Unit) {
+private fun ScoreBadge(score: Int) {
+    val color = when (TrackerScore.level(score)) {
+        TrackerScore.Level.GREEN -> Color(0xFF2E7D32)
+        TrackerScore.Level.YELLOW -> Color(0xFFF9A825)
+        TrackerScore.Level.RED -> Color(0xFFC62828)
+    }
+    Text(
+        score.toString(),
+        Modifier.background(color, RoundedCornerShape(8.dp)).padding(horizontal = 6.dp, vertical = 2.dp),
+        style = MaterialTheme.typography.labelSmall,
+        color = Color.White,
+    )
+}
+
+@Composable
+private fun CountryRow(c: CountryStat, selected: Boolean, unknown: String, onToggle: () -> Unit, onLog: () -> Unit, onDetail: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(start = 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Checkbox(checked = selected, onCheckedChange = { onToggle() })
         Text(countryFlag(c.countryCode), style = MaterialTheme.typography.titleLarge)
@@ -178,8 +252,31 @@ private fun CountryRow(c: CountryStat, selected: Boolean, unknown: String, onTog
             Text(countryDisplayName(c.countryCode, c.countryName, unknown), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(stats(c.count, c.bytes), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        IconButton(onClick = onDetail) { Icon(Icons.Filled.Info, stringResource(R.string.open_details)) }
         IconButton(onClick = onLog) { Icon(Icons.AutoMirrored.Filled.List, stringResource(R.string.open_log)) }
     }
+}
+
+@Composable
+private fun ServerRow(s: ServerStat, selected: Boolean, onToggle: () -> Unit, onLog: () -> Unit, onDetail: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(start = 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Checkbox(checked = selected, onCheckedChange = { onToggle() })
+        Text(countryFlag(s.countryCode), style = MaterialTheme.typography.titleLarge)
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(s.displayName, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(serverStatsLine(s), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (s.purpose != null && s.purpose != Purpose.OTHER) PurposeChip(s.purpose)
+        }
+        IconButton(onClick = onDetail) { Icon(Icons.Filled.Info, stringResource(R.string.open_details)) }
+        IconButton(onClick = onLog) { Icon(Icons.AutoMirrored.Filled.List, stringResource(R.string.open_log)) }
+    }
+}
+
+@Composable
+private fun serverStatsLine(s: ServerStat): String {
+    val c = androidx.compose.ui.res.pluralStringResource(UiR.plurals.connections, s.count, s.count)
+    return "$c · ↑ ${formatBytes(s.bytesOut)} · ↓ ${formatBytes(s.bytesIn)}"
 }
 
 @Composable

@@ -5,9 +5,26 @@
     <string name="sort_alpha">A–Z</string>
     <string name="sort_count">Count</string>
     <string name="sort_bytes">Data</string>
+    <string name="sort_last_seen">Recent</string>
+    <string name="sort_score">Rating</string>
+    <string name="purpose_label">Purpose:</string>
     <string name="tab_apps">Apps (%d)</string>
     <string name="tab_countries">Countries (%d)</string>
+    <string name="tab_servers">Servers (%d)</string>
     <string name="selected">%d selected</string>
     <string name="legend_empty">Nothing recorded in this time range.</string>
     <string name="open_log">Open log</string>
+    <string name="open_details">Details</string>
+    <string name="server_detail_title">Server</string>
+    <string name="f_ips">IP addresses</string>
+    <string name="f_purpose">Purpose</string>
+    <string name="f_sent">Sent</string>
+    <string name="f_received">Received</string>
+    <string name="f_first_seen">First connection</string>
+    <string name="f_last_seen">Last connection</string>
+    <string name="section_kinds">Connection types</string>
+    <string name="section_apps">Apps</string>
+    <string name="section_servers">Servers</string>
+    <string name="show_connections">Show connections</string>
+    <string name="detail_empty">No data.</string>
 </resources>
