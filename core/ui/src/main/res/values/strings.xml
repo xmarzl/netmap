@@ -16,4 +16,21 @@
         <item quantity="one">%d connection</item>
         <item quantity="other">%d connections</item>
     </plurals>
+    <string name="purpose_advertising">Advertising</string>
+    <string name="purpose_tracker">Tracker</string>
+    <string name="purpose_analytics">Analytics</string>
+    <string name="purpose_update">Update</string>
+    <string name="purpose_cloud">Cloud</string>
+    <string name="purpose_other">Other</string>
+    <string name="kind_https">HTTPS</string>
+    <string name="kind_quic">QUIC (HTTP/3)</string>
+    <string name="kind_http">HTTP</string>
+    <string name="kind_dns">DNS</string>
+    <string name="kind_dns_tls">DNS over TLS</string>
+    <string name="kind_push">Push</string>
+    <string name="kind_ntp">Time (NTP)</string>
+    <string name="kind_mail">Mail</string>
+    <string name="kind_tcp">TCP</string>
+    <string name="kind_udp">UDP</string>
+    <string name="kind_icmp">ICMP</string>
 </resources>
