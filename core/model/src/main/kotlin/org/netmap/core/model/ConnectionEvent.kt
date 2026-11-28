@@ -52,6 +52,14 @@ data class ConnectionEvent(
     val city: String? = null,
     val lat: Double? = null,
     val lon: Double? = null,
+    /** ALPN aus dem TLS-ClientHello (z. B. „h2,http/1.1“). */
+    val alpn: String? = null,
+    /** Erste Request-Zeile bei unverschlüsseltem HTTP (Methode, Pfad, Version), gekürzt auf 200 Zeichen. */
+    val httpRequestLine: String? = null,
+    /** Abgeleitete Verbindungsart, siehe [ConnectionKinds]. */
+    val connectionKind: ConnectionKind? = null,
+    /** Zweck laut Zielname, siehe [PurposeClassifier]. */
+    val purpose: Purpose? = null,
 ) {
     /** Bester verfügbarer Name der Gegenstelle. */
     val displayHost: String get() = domain ?: sni ?: ip

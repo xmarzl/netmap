@@ -34,6 +34,12 @@ data class AppStat(
     val appLabel: String,
     val count: Int,
     val bytes: Long,
+    /** Bytes von der App zum Server (hoch). */
+    val bytesOut: Long = 0,
+    /** Bytes vom Server zur App (runter). */
+    val bytesIn: Long = 0,
+    /** Zeitstempel des letzten Ereignisses. */
+    val lastSeen: Long = 0,
 )
 
 data class CountryStat(
@@ -41,7 +47,49 @@ data class CountryStat(
     val countryName: String?,
     val count: Int,
     val bytes: Long,
+    val bytesOut: Long = 0,
+    val bytesIn: Long = 0,
+    val lastSeen: Long = 0,
 )
+
+/**
+ * Ein Ziel-Server über alle Ereignisse hinweg. serverKey = Zielname (TLS-SNI, sonst DNS-Name), sonst Ziel-IP.
+ * `name` ist null, wenn nur die IP bekannt ist; `ips` ist eine kommagetrennte Liste (GROUP_CONCAT).
+ */
+data class ServerStat(
+    val serverKey: String,
+    val name: String?,
+    val ips: String?,
+    val countryCode: String?,
+    val countryName: String?,
+    val city: String?,
+    val count: Int,
+    val bytesOut: Long,
+    val bytesIn: Long,
+    val firstSeen: Long,
+    val lastSeen: Long,
+    val purpose: Purpose?,
+) {
+    /** Anzeigename: Zielname, sonst Ziel-IP. */
+    val displayName: String get() = name ?: serverKey
+    val totalBytes: Long get() = bytesOut + bytesIn
+    val ipList: List<String> get() = ips?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() } ?: emptyList()
+}
+
+/** Verbindungsarten eines Servers mit Zähler (Server-Detailseite). */
+data class ServerKindStat(val kind: ConnectionKind?, val count: Int)
+
+/** Apps, die mit einem Server sprechen, mit Zähler (Server-Detailseite). */
+data class ServerAppStat(val packageName: String, val appLabel: String, val count: Int, val bytes: Long)
+
+/** Zweck-Zeilen je App, Grundlage der Tracker-Bewertung. */
+data class AppPurposeStat(val packageName: String, val purpose: Purpose?, val count: Int, val bytes: Long)
+
+/** Zweck-Zeilen einer einzelnen App. */
+data class PurposeStat(val purpose: Purpose?, val count: Int, val bytes: Long)
+
+/** App-Eintrag in der Legende mit automatischer Tracker-Bewertung (0…100). */
+data class ScoredApp(val app: AppStat, val trackerScore: Int)
 
 data class TodaySummary(
     val count: Int,
@@ -70,10 +118,30 @@ fun List<AppStat>.sortedBy(order: SortOrder): List<AppStat> = when (order) {
     SortOrder.ALPHABETICAL -> sortedBy { it.appLabel.lowercase() }
     SortOrder.COUNT -> sortedByDescending { it.count }
     SortOrder.BYTES -> sortedByDescending { it.bytes }
+    SortOrder.LAST_SEEN -> sortedByDescending { it.lastSeen }
+    SortOrder.SCORE -> sortedByDescending { it.count }
 }
 
 fun List<CountryStat>.sortedBy(order: SortOrder, nameOf: (CountryStat) -> String): List<CountryStat> = when (order) {
     SortOrder.ALPHABETICAL -> sortedBy { nameOf(it).lowercase() }
     SortOrder.COUNT -> sortedByDescending { it.count }
     SortOrder.BYTES -> sortedByDescending { it.bytes }
+    SortOrder.LAST_SEEN -> sortedByDescending { it.lastSeen }
+    SortOrder.SCORE -> sortedByDescending { it.count }
+}
+
+fun List<ServerStat>.sortedBy(order: SortOrder): List<ServerStat> = when (order) {
+    SortOrder.ALPHABETICAL -> sortedBy { it.displayName.lowercase() }
+    SortOrder.COUNT -> sortedByDescending { it.count }
+    SortOrder.BYTES -> sortedByDescending { it.totalBytes }
+    SortOrder.LAST_SEEN -> sortedByDescending { it.lastSeen }
+    SortOrder.SCORE -> sortedByDescending { it.count }
+}
+
+fun List<ScoredApp>.sortedBy(order: SortOrder): List<ScoredApp> = when (order) {
+    SortOrder.ALPHABETICAL -> sortedBy { it.app.appLabel.lowercase() }
+    SortOrder.COUNT -> sortedByDescending { it.app.count }
+    SortOrder.BYTES -> sortedByDescending { it.app.bytes }
+    SortOrder.LAST_SEEN -> sortedByDescending { it.app.lastSeen }
+    SortOrder.SCORE -> sortedByDescending { it.trackerScore }
 }
