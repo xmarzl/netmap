@@ -266,7 +266,7 @@ private fun ServerRow(s: ServerStat, selected: Boolean, onToggle: () -> Unit, on
         Column(Modifier.weight(1f)) {
             Text(s.displayName, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(serverStatsLine(s), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (s.purpose != null && s.purpose != Purpose.OTHER) PurposeChip(s.purpose)
+            s.purpose?.takeIf { it != Purpose.OTHER }?.let { PurposeChip(it) }
         }
         IconButton(onClick = onDetail) { Icon(Icons.Filled.Info, stringResource(R.string.open_details)) }
         IconButton(onClick = onLog) { Icon(Icons.AutoMirrored.Filled.List, stringResource(R.string.open_log)) }

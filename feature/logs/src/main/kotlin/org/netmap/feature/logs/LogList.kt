@@ -107,7 +107,7 @@ fun LogRow(e: ConnectionEvent, onOpen: (ConnectionEvent) -> Unit) {
                     overflow = TextOverflow.Ellipsis,
                 )
                 ProtocolBadge(e)
-                if (e.purpose != null && e.purpose != Purpose.OTHER) PurposeChip(e.purpose)
+                e.purpose?.takeIf { it != Purpose.OTHER }?.let { PurposeChip(it) }
                 if (e.totalBytes > 0) Text(formatBytes(e.totalBytes), style = MaterialTheme.typography.labelSmall)
                 if (e.status == FlowStatus.ACTIVE) {
                     Box(Modifier.size(8.dp).background(Color(0xFF2E7D32), CircleShape))

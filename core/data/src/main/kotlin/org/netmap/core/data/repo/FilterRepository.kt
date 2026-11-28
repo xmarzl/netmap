@@ -26,5 +26,5 @@ class FilterRepository {
     fun setSort(order: SortOrder) { sortState.value = order }
     fun reset() { state.value = EventFilter() }
 
-    private fun Set<String>.toggle(x: String) = if (x in this) this - x else this + x
+    private fun <T> Set<T>.toggle(x: T) = if (x in this) this - x else this + x
 }

@@ -112,7 +112,7 @@ private fun ServerDetailContent(d: ServerDetailData, modifier: Modifier, onOpenL
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            if (s.purpose != null && s.purpose != Purpose.OTHER) PurposeChip(s.purpose)
+            s.purpose?.takeIf { it != Purpose.OTHER }?.let { PurposeChip(it) }
         }
         Spacer(Modifier.padding(8.dp))
         SelectionContainer {

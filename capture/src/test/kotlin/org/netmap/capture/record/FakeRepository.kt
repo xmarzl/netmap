@@ -8,12 +8,18 @@ import org.netmap.core.data.repo.CountryNovelty
 import org.netmap.core.data.repo.EventRepository
 import org.netmap.core.data.repo.FlowUpdate
 import org.netmap.core.model.AppInfo
+import org.netmap.core.model.AppPurposeStat
 import org.netmap.core.model.AppStat
 import org.netmap.core.model.ConnectionEvent
 import org.netmap.core.model.CountryStat
 import org.netmap.core.model.EventFilter
 import org.netmap.core.model.LogScope
 import org.netmap.core.model.Place
+import org.netmap.core.model.PurposeClassifier
+import org.netmap.core.model.PurposeStat
+import org.netmap.core.model.ServerAppStat
+import org.netmap.core.model.ServerKindStat
+import org.netmap.core.model.ServerStat
 import org.netmap.core.model.TimeRange
 import org.netmap.core.model.TodaySummary
 import java.util.Collections
@@ -40,6 +46,15 @@ class FakeRepository : EventRepository {
     override fun places(filter: EventFilter, now: Long): Flow<List<Place>> = emptyFlow()
     override fun appStats(range: TimeRange, now: Long): Flow<List<AppStat>> = emptyFlow()
     override fun countryStats(range: TimeRange, now: Long): Flow<List<CountryStat>> = emptyFlow()
+    override fun appPurposeStats(range: TimeRange, now: Long): Flow<List<AppPurposeStat>> = emptyFlow()
+    override fun serverStats(filter: EventFilter, now: Long): Flow<List<ServerStat>> = emptyFlow()
+    override fun appsOfCountry(countryCode: String, range: TimeRange, now: Long): Flow<List<AppStat>> = emptyFlow()
+    override fun serversOfCountry(countryCode: String, range: TimeRange, now: Long): Flow<List<ServerStat>> = emptyFlow()
+    override suspend fun serverDetail(serverKey: String): ServerStat? = null
+    override suspend fun serverKinds(serverKey: String): List<ServerKindStat> = emptyList()
+    override suspend fun serverApps(serverKey: String): List<ServerAppStat> = emptyList()
+    override suspend fun purposesOfApp(packageName: String, range: TimeRange, now: Long): List<PurposeStat> = emptyList()
+    override suspend fun backfillPurposes(classifier: PurposeClassifier): Int = 0
     override fun observeCountSince(since: Long): Flow<Int> = emptyFlow()
     override suspend fun event(id: Long): ConnectionEvent? = events.firstOrNull { it.id == id }
     override suspend fun todaySummary(dayStart: Long) = TodaySummary(events.size, emptyList())
