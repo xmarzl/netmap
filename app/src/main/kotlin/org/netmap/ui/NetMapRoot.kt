@@ -58,8 +58,12 @@ import org.netmap.core.model.CaptureState
 import org.netmap.core.model.LogScope
 import org.netmap.core.ui.countryDisplayName
 import org.netmap.core.ui.countryFlag
+import org.netmap.feature.legend.CountryDetailScreen
+import org.netmap.feature.legend.CountryDetailViewModel
 import org.netmap.feature.legend.LegendScreen
 import org.netmap.feature.legend.LegendViewModel
+import org.netmap.feature.legend.ServerDetailScreen
+import org.netmap.feature.legend.ServerDetailViewModel
 import org.netmap.feature.logs.EventDetailScreen
 import org.netmap.feature.logs.EventDetailViewModel
 import org.netmap.feature.logs.LogsScreen
@@ -75,12 +79,18 @@ object Routes {
     const val LEGEND = "legend"
     const val APP_LOG = "log/app/{pkg}?label={label}"
     const val COUNTRY_LOG = "log/country/{cc}"
+    const val SERVER_LOG = "log/server/{key}?name={name}"
+    const val SERVER_DETAIL = "server/{key}"
+    const val COUNTRY_DETAIL = "country/{cc}"
     const val EVENT = "event/{id}"
     const val SETTINGS = "settings"
     const val ABOUT = "about"
 
     fun appLog(pkg: String, label: String) = "log/app/${Uri.encode(pkg)}?label=${Uri.encode(label)}"
     fun countryLog(cc: String) = "log/country/${Uri.encode(cc)}"
+    fun serverLog(key: String, name: String) = "log/server/${Uri.encode(key)}?name=${Uri.encode(name)}"
+    fun serverDetail(key: String) = "server/${Uri.encode(key)}"
+    fun countryDetail(cc: String) = "country/${Uri.encode(cc)}"
     fun event(id: Long) = "event/$id"
 }
 
@@ -166,6 +176,9 @@ fun NetMapRoot(env: AppEnvironment, onStartCapture: () -> Unit, onStopCapture: (
                         vm,
                         onOpenAppLog = { pkg, label -> nav.navigate(Routes.appLog(pkg, label)) },
                         onOpenCountryLog = { cc -> nav.navigate(Routes.countryLog(cc)) },
+                        onOpenServerLog = { key, name -> nav.navigate(Routes.serverLog(key, name)) },
+                        onOpenServerDetail = { key -> nav.navigate(Routes.serverDetail(key)) },
+                        onOpenCountryDetail = { cc -> nav.navigate(Routes.countryDetail(cc)) },
                     )
                 }
                 composable(
@@ -189,6 +202,36 @@ fun NetMapRoot(env: AppEnvironment, onStartCapture: () -> Unit, onStopCapture: (
                         onOpenEvent = { nav.navigate(Routes.event(it)) },
                         title = countryFlag(cc) + " " + countryDisplayName(cc, null, unknown),
                         onBack = { nav.popBackStack() },
+                    )
+                }
+                composable(
+                    Routes.SERVER_LOG,
+                    arguments = listOf(
+                        navArgument("key") { type = NavType.StringType },
+                        navArgument("name") { type = NavType.StringType; defaultValue = "" },
+                    ),
+                ) { e ->
+                    val key = e.arguments?.getString("key").orEmpty()
+                    val name = e.arguments?.getString("name").orEmpty().ifEmpty { key }
+                    val vm = viewModel(key = "logs:server:$key") { LogsViewModel(env.events, env.filters, LogScope.Server(key)) }
+                    LogsScreen(vm, onOpenEvent = { nav.navigate(Routes.event(it)) }, title = name, onBack = { nav.popBackStack() })
+                }
+                composable(Routes.SERVER_DETAIL, arguments = listOf(navArgument("key") { type = NavType.StringType })) { e ->
+                    val key = e.arguments?.getString("key").orEmpty()
+                    val vm = viewModel(key = "server:$key") { ServerDetailViewModel(env.events, key) }
+                    ServerDetailScreen(
+                        vm,
+                        onBack = { nav.popBackStack() },
+                        onOpenLog = { name -> nav.navigate(Routes.serverLog(key, name)) },
+                    )
+                }
+                composable(Routes.COUNTRY_DETAIL, arguments = listOf(navArgument("cc") { type = NavType.StringType })) { e ->
+                    val cc = e.arguments?.getString("cc").orEmpty()
+                    val vm = viewModel(key = "country:$cc") { CountryDetailViewModel(env.events, env.filters, cc) }
+                    CountryDetailScreen(
+                        vm,
+                        onBack = { nav.popBackStack() },
+                        onOpenLog = { nav.navigate(Routes.countryLog(cc)) },
                     )
                 }
                 composable(Routes.EVENT, arguments = listOf(navArgument("id") { type = NavType.LongType })) { e ->
