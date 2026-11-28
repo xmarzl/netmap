@@ -17,8 +17,13 @@ import org.netmap.core.data.repo.FilterRepository
 import org.netmap.core.model.AppStat
 import org.netmap.core.model.CountryStat
 import org.netmap.core.model.EventFilter
+import org.netmap.core.model.Purpose
+import org.netmap.core.model.PurposeStat
+import org.netmap.core.model.ScoredApp
+import org.netmap.core.model.ServerStat
 import org.netmap.core.model.SortOrder
 import org.netmap.core.model.TimeRange
+import org.netmap.core.model.TrackerScore
 import org.netmap.core.model.sortedBy
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -50,8 +55,29 @@ class LegendViewModel(
     val countries: StateFlow<List<CountryStat>> = window.flatMapLatest { (r, now) -> events.countryStats(r, now) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    /** Server-Liste mit vollem Filter (inkl. Suche und Zweck-Filter), sortiert nach der gemeinsamen Sortierung. */
+    val servers: StateFlow<List<ServerStat>> = combine(window, filters.filter) { (_, now), f -> f to now }
+        .flatMapLatest { (f, now) -> events.serverStats(f, now) }
+        .combine(filters.sort) { list, s -> list.sortedBy(s) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    /** Apps mit Tracker-Bewertung aus den Zweck-Zeilen (appStats + appPurposeStats → ScoredApp). */
+    val scoredApps: StateFlow<List<ScoredApp>> = combine(
+        window.flatMapLatest { (r, now) -> events.appStats(r, now) },
+        window.flatMapLatest { (r, now) -> events.appPurposeStats(r, now) },
+        filters.sort,
+    ) { appList, purposeRows, s ->
+        val byPackage = purposeRows.groupBy { it.packageName }
+        appList.map { a ->
+            val stats = byPackage[a.packageName].orEmpty().map { PurposeStat(it.purpose, it.count, it.bytes) }
+            ScoredApp(a, TrackerScore.of(stats))
+        }.sortedBy(s)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
     fun toggleApp(p: String) = filters.toggleApp(p)
     fun toggleCountry(c: String) = filters.toggleCountry(c)
+    fun toggleServer(key: String) = filters.toggleServer(key)
+    fun togglePurpose(purpose: Purpose) = filters.togglePurpose(purpose)
     fun setRange(r: TimeRange) = filters.setRange(r)
     fun setSort(s: SortOrder) = filters.setSort(s)
     fun setQuery(q: String) = filters.setQuery(q)
