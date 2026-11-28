@@ -32,7 +32,10 @@ import androidx.paging.compose.itemKey
 import org.netmap.core.model.ConnectionEvent
 import org.netmap.core.model.FlowStatus
 import org.netmap.core.model.Protocol
+import org.netmap.core.model.Purpose
 import org.netmap.core.ui.AppIcon
+import org.netmap.core.ui.PurposeChip
+import org.netmap.core.ui.connectionKindLabel
 import org.netmap.core.ui.countryDisplayName
 import org.netmap.core.ui.countryFlag
 import org.netmap.core.ui.formatBytes
@@ -104,6 +107,7 @@ fun LogRow(e: ConnectionEvent, onOpen: (ConnectionEvent) -> Unit) {
                     overflow = TextOverflow.Ellipsis,
                 )
                 ProtocolBadge(e)
+                if (e.purpose != null && e.purpose != Purpose.OTHER) PurposeChip(e.purpose)
                 if (e.totalBytes > 0) Text(formatBytes(e.totalBytes), style = MaterialTheme.typography.labelSmall)
                 if (e.status == FlowStatus.ACTIVE) {
                     Box(Modifier.size(8.dp).background(Color(0xFF2E7D32), CircleShape))
@@ -113,9 +117,11 @@ fun LogRow(e: ConnectionEvent, onOpen: (ConnectionEvent) -> Unit) {
     }
 }
 
+/** Chip für die Verbindungsart: gespeichertes Etikett, sonst abgeleitet aus Protokoll und Port. */
 @Composable
 private fun ProtocolBadge(e: ConnectionEvent) {
-    val text = if (e.protocol == Protocol.DNS || e.port == 0) e.protocol.name else "${e.protocol.name} ${e.port}"
+    val text = e.connectionKind?.let { connectionKindLabel(it) }
+        ?: if (e.protocol == Protocol.DNS || e.port == 0) e.protocol.name else "${e.protocol.name} ${e.port}"
     Text(
         text,
         Modifier
