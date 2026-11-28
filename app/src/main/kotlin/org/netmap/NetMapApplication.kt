@@ -42,6 +42,11 @@ class AppEnvironment(app: Application) : NetMapEnvironment {
     val geoDb = GeoDbManager(app, appScope, userAgent = "NetMap/$versionName (Android; F-Droid)")
     override val geo = geoDb
     override val capture = CaptureControllerImpl(app)
+    override val purposes: org.netmap.core.model.PurposeClassifier = runCatching {
+        org.netmap.core.model.PurposeClassifier.fromTsv(
+            app.assets.open("purposes.tsv").bufferedReader().use { it.readText() },
+        )
+    }.getOrDefault(org.netmap.core.model.PurposeClassifier.EMPTY)
 
     /** Ermittelt die eigene grobe Position über die öffentliche IP (nur wenn eingeschaltet). */
     fun refreshOwnLocation() {
@@ -94,6 +99,11 @@ class NetMapApplication : Application(), NetMapEnvironmentHolder {
             if (!env.capture.state.value.isRunning) runCatching { env.events.closeDanglingFlows() }
             delay(2_000)
             if (s.current.geoAutoUpdate) env.geoDb.updateIfDue()
+        }
+        env.appScope.launch {
+            // Alte Zeilen ohne Zweck einmal im Hintergrund nachtragen.
+            delay(5_000)
+            runCatching { env.events.backfillPurposes(env.purposes) }
         }
         env.refreshOwnLocation()
         // Widget: bei jedem Zustandswechsel und jede Minute während der Aufzeichnung

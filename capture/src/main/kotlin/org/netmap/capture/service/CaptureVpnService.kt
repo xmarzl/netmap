@@ -157,6 +157,7 @@ class CaptureVpnService : VpnService() {
                     CaptureNotifications.newCountry(this, app, display?.takeIf { it.isNotBlank() } ?: name ?: cc)
                 },
                 alertsEnabled = { env.settings.current.newCountryAlerts },
+                classifier = env.purposes,
             )
             recorder.start(controller.scope)
             val engine = TunEngine(

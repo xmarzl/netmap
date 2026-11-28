@@ -97,7 +97,7 @@ fun LegendScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(stringResource(R.string.sort_label), style = MaterialTheme.typography.labelMedium)
-            SortOrder.entries.forEach { s ->
+            SortOrder.entries.filter { it == SortOrder.ALPHABETICAL || it == SortOrder.COUNT || it == SortOrder.BYTES }.forEach { s ->
                 FilterChip(
                     selected = sort == s,
                     onClick = { vm.setSort(s) },
@@ -108,6 +108,7 @@ fun LegendScreen(
                                     SortOrder.ALPHABETICAL -> R.string.sort_alpha
                                     SortOrder.COUNT -> R.string.sort_count
                                     SortOrder.BYTES -> R.string.sort_bytes
+                                    else -> R.string.sort_count
                                 },
                             ),
                         )

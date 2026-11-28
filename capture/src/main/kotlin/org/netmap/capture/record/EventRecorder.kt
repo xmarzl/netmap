@@ -9,6 +9,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.netmap.capture.engine.EngineListener
 import org.netmap.capture.engine.Flow
 import org.netmap.capture.packet.DnsParser
+import org.netmap.capture.packet.PayloadInfo
 import org.netmap.capture.packet.ServerName
 import org.netmap.core.data.AppDirectory
 import org.netmap.core.data.repo.CountryNovelty
@@ -17,9 +18,13 @@ import org.netmap.core.data.repo.FlowUpdate
 import org.netmap.core.model.AppInfo
 import org.netmap.core.model.CaptureMode
 import org.netmap.core.model.ConnectionEvent
+import org.netmap.core.model.ConnectionKind
+import org.netmap.core.model.ConnectionKinds
 import org.netmap.core.model.FlowStatus
 import org.netmap.core.model.GeoResolver
 import org.netmap.core.model.Protocol
+import org.netmap.core.model.Purpose
+import org.netmap.core.model.PurposeClassifier
 import java.net.InetAddress
 
 /** UID der App, die eine Verbindung geöffnet hat. Android: ConnectivityManager.getConnectionOwnerUid. */
@@ -45,6 +50,7 @@ class EventRecorder(
     private val alert: CountryAlert? = null,
     private val alertsEnabled: () -> Boolean = { false },
     private val clock: () -> Long = System::currentTimeMillis,
+    private val classifier: PurposeClassifier = PurposeClassifier.EMPTY,
 ) : EngineListener {
 
     private sealed interface Msg
@@ -154,6 +160,8 @@ class EventRecorder(
             city = g?.city,
             lat = g?.lat,
             lon = g?.lon,
+            connectionKind = ConnectionKinds.of(flow.protocol, flow.remotePort),
+            purpose = purposeOf(flow.domain),
         )
         pendingFlows += flow
         active[flow.id] = flow
@@ -165,6 +173,8 @@ class EventRecorder(
             flow.sni = r.name
             flow.dirty = true
         }
+        if (flow.alpn == null) flow.alpn = PayloadInfo.alpn(data, 0, data.size)?.also { flow.dirty = true }
+        if (flow.httpLine == null) flow.httpLine = PayloadInfo.httpRequestLine(data, 0, data.size)?.also { flow.dirty = true }
     }
 
     private fun onDns(flow: Flow, data: ByteArray) {
@@ -207,6 +217,8 @@ class EventRecorder(
             city = g?.city,
             lat = g?.lat,
             lon = g?.lon,
+            connectionKind = ConnectionKind.DNS,
+            purpose = purposeOf(name),
         )
     }
 
@@ -258,6 +270,9 @@ class EventRecorder(
                 status = if (closed) FlowStatus.CLOSED else FlowStatus.ACTIVE,
                 sni = f.sni,
                 domain = f.domain,
+                alpn = f.alpn,
+                httpRequestLine = f.httpLine,
+                purpose = purposeOf(f.sni ?: f.domain),
             )
             f.writtenBytesOut = out
             f.writtenBytesIn = inb
@@ -266,6 +281,9 @@ class EventRecorder(
         }
         runCatching { repo.updateFlows(updates) }
     }
+
+    private fun purposeOf(name: String?): Purpose? =
+        if (name.isNullOrBlank()) null else classifier.classify(name)
 
     private companion object {
         const val CAPACITY = 20_000

@@ -5,6 +5,7 @@ import org.netmap.core.data.repo.EventRepository
 import org.netmap.core.data.repo.FilterRepository
 import org.netmap.core.data.repo.SettingsRepository
 import org.netmap.core.model.GeoResolver
+import org.netmap.core.model.PurposeClassifier
 
 /**
  * Manuelle Dependency Injection: :app baut genau eine Instanz und stellt sie über die Application bereit.
@@ -17,6 +18,8 @@ interface NetMapEnvironment {
     val apps: AppDirectory
     val geo: GeoResolver
     val capture: CaptureController
+    /** Zweck-Regeln aus assets/purposes.tsv. */
+    val purposes: PurposeClassifier
 }
 
 interface NetMapEnvironmentHolder {

@@ -72,6 +72,8 @@ class Flow(
     var dbId = 0L
     var domain: String? = null
     var sni: String? = null
+    var alpn: String? = null
+    var httpLine: String? = null
     var writtenBytesOut = -1L
     var writtenBytesIn = -1L
     var dirty = false
