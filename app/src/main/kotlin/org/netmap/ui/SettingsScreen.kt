@@ -32,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,7 +44,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.netmap.AppEnvironment
 import org.netmap.DeviceSettings
 import org.netmap.R
@@ -64,12 +67,25 @@ fun SettingsScreen(env: AppEnvironment, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     var confirmClear by remember { mutableStateOf(false) }
     var dnsText by remember { mutableStateOf(s.upstreamDns) }
+    var storage by remember { mutableStateOf<StorageStats?>(null) }
+    var storageLoading by remember { mutableStateOf(false) }
     val dnsValid = remember(dnsText) { runCatching { InetAddresses.parseNumericAddress(dnsText.trim()) }.isSuccess }
 
     fun change(restart: Boolean = false, f: (Settings) -> Settings) {
         env.settings.update(f)
         if (restart) env.capture.restartIfRunning()
     }
+
+    fun refreshStorage() {
+        if (storageLoading) return
+        storageLoading = true
+        scope.launch {
+            storage = withContext(Dispatchers.IO) { storageStats(ctx, env.events) }
+            storageLoading = false
+        }
+    }
+
+    LaunchedEffect(Unit) { refreshStorage() }
 
     Scaffold(
         topBar = {
@@ -134,6 +150,26 @@ fun SettingsScreen(env: AppEnvironment, onBack: () -> Unit) {
             }
             Toggle(R.string.new_country_alerts, R.string.new_country_alerts_desc, s.newCountryAlerts) { v -> change { it.copy(newCountryAlerts = v) } }
             ActionRow(R.string.clear_logs, R.string.clear_logs_desc) { confirmClear = true }
+
+            Section(R.string.s_storage)
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                val st = storage
+                if (st == null) {
+                    Text(stringResource(R.string.storage_loading), style = MaterialTheme.typography.bodyMedium)
+                } else {
+                    Stat(R.string.storage_db, formatBytes(st.dbBytes))
+                    Stat(R.string.storage_geo, formatBytes(st.geoDbBytes))
+                    Stat(R.string.storage_tiles, formatBytes(st.tilesBytes))
+                    Stat(R.string.storage_total, formatBytes(st.totalBytes))
+                    Stat(R.string.storage_events, st.eventCount.toString())
+                }
+                OutlinedButton(
+                    onClick = ::refreshStorage,
+                    enabled = !storageLoading,
+                    modifier = Modifier.padding(top = 8.dp),
+                ) { Text(stringResource(R.string.action_refresh)) }
+                Text(stringResource(R.string.storage_hint), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp))
+            }
 
             Section(R.string.s_map)
             Toggle(R.string.show_lines, R.string.show_lines_desc, s.showLines) { v -> change { it.copy(showLines = v) } }

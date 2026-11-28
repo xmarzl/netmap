@@ -59,6 +59,16 @@
     <string name="clear_logs_desc">Entfernt alle aufgezeichneten Einträge von diesem Gerät.</string>
     <string name="clear_logs_confirm">Alle aufgezeichneten Einträge löschen? Das lässt sich nicht rückgängig machen.</string>
 
+    <string name="s_storage">Speicher</string>
+    <string name="storage_db">NetMap-Datenbank (Ereignisse)</string>
+    <string name="storage_geo">Orts-Datenbank</string>
+    <string name="storage_tiles">Kartenkacheln-Cache</string>
+    <string name="storage_total">Summe</string>
+    <string name="storage_events">Gespeicherte Ereignisse</string>
+    <string name="storage_loading">Wird berechnet …</string>
+    <string name="storage_hint">Nur auf diesem Gerät. Hier wird nichts gelöscht.</string>
+    <string name="action_refresh">Aktualisieren</string>
+
     <string name="s_map">Karte</string>
     <string name="show_lines">Animierte Linien</string>
     <string name="show_lines_desc">Linien vom ungefähren eigenen Standort zu den Zielen.</string>

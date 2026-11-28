@@ -60,6 +60,16 @@
     <string name="clear_logs_desc">Removes all recorded entries from this device.</string>
     <string name="clear_logs_confirm">Delete all recorded entries? This cannot be undone.</string>
 
+    <string name="s_storage">Storage</string>
+    <string name="storage_db">NetMap database (events)</string>
+    <string name="storage_geo">Location database</string>
+    <string name="storage_tiles">Map tile cache</string>
+    <string name="storage_total">Total</string>
+    <string name="storage_events">Stored events</string>
+    <string name="storage_loading">Calculating …</string>
+    <string name="storage_hint">Only on this device. Nothing is deleted here.</string>
+    <string name="action_refresh">Refresh</string>
+
     <string name="s_map">Map</string>
     <string name="show_lines">Animated lines</string>
     <string name="show_lines_desc">Lines from your approximate location to the destinations.</string>
