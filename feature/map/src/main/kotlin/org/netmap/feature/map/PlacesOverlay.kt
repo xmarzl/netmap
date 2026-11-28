@@ -125,7 +125,7 @@ class PlacesOverlay(
         }
 
         val proj = map.projection
-        val z = floor(proj.zoomLevelDouble).toInt()
+        val z = floor(proj.zoomLevel).toInt()
 
         // 1) Neubau, wenn nötig: Zoomstufe, Größenmodus oder (gedrosselt) neue Daten.
         val data = pendingData
@@ -234,8 +234,8 @@ class PlacesOverlay(
         }
         val hit = best ?: return false
         // Weit herausgezoomt: hineinzoomen. Sonst (z. B. mehrere Orte einer Stadt) direkt das Sheet.
-        if (hit.members.size > 1 && proj.zoomLevelDouble < ZOOM_IN_BELOW) {
-            map.controller.animateTo(GeoPoint(hit.lat, hit.lon), kotlin.math.min(proj.zoomLevelDouble + 2.5, map.maxZoomLevel), 400L)
+        if (hit.members.size > 1 && proj.zoomLevel < ZOOM_IN_BELOW) {
+            map.controller.animateTo(GeoPoint(hit.lat, hit.lon), kotlin.math.min(proj.zoomLevel + 2.5, map.maxZoomLevel), 400L)
         } else {
             onPlacesTap(hit.members)
         }
