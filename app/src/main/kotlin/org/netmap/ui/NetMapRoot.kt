@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.MoreVert
@@ -39,6 +40,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -51,11 +53,16 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import org.netmap.AppEnvironment
 import org.netmap.R
 import org.netmap.core.model.CaptureMode
 import org.netmap.core.model.CaptureState
 import org.netmap.core.model.LogScope
+import org.netmap.core.model.Rule
+import org.netmap.core.model.RuleAction
+import org.netmap.core.model.RuleKind
 import org.netmap.core.ui.countryDisplayName
 import org.netmap.core.ui.countryFlag
 import org.netmap.feature.legend.CountryDetailScreen
@@ -71,6 +78,8 @@ import org.netmap.feature.logs.LogsViewModel
 import org.netmap.feature.logs.PlaceLogList
 import org.netmap.feature.map.MapScreen
 import org.netmap.feature.map.MapViewModel
+import org.netmap.ui.RulesScreen
+import org.netmap.ui.RulesViewModel
 import org.netmap.core.ui.R as UiR
 
 object Routes {
@@ -83,6 +92,7 @@ object Routes {
     const val SERVER_DETAIL = "server/{key}"
     const val COUNTRY_DETAIL = "country/{cc}"
     const val EVENT = "event/{id}"
+    const val RULES = "rules"
     const val SETTINGS = "settings"
     const val ABOUT = "about"
 
@@ -100,6 +110,7 @@ private val TABS = listOf(
     Tab(Routes.MAP, R.string.tab_map, Icons.Filled.Map),
     Tab(Routes.LOGS, R.string.tab_logs, Icons.AutoMirrored.Filled.List),
     Tab(Routes.LEGEND, R.string.tab_legend, Icons.Filled.Public),
+    Tab(Routes.RULES, R.string.tab_rules, Icons.Filled.Block),
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -112,6 +123,26 @@ fun NetMapRoot(env: AppEnvironment, onStartCapture: () -> Unit, onStopCapture: (
     val state by env.capture.state.collectAsStateWithLifecycle()
     val settings by env.settings.settings.collectAsStateWithLifecycle()
     var onboarding by rememberSaveable { mutableStateOf(!env.settings.current.onboardingDone) }
+
+    // Schnellsperren: Ziele aktiver BLOCK-Regeln; Klick legt sie an oder entfernt sie.
+    val rules by env.rules.rules.collectAsStateWithLifecycle(initialValue = emptyList())
+    val blockedTargets = remember(rules) {
+        val now = System.currentTimeMillis()
+        rules
+            .filter { it.enabled && it.action == RuleAction.BLOCK && (it.expiresAt == null || it.expiresAt > now) }
+            .mapTo(HashSet()) { it.target }
+    }
+    val toggleBlock: (RuleKind, String) -> Unit = { kind, target ->
+        env.appScope.launch {
+            val now = System.currentTimeMillis()
+            val existing = env.rules.rules.first().filter { it.kind == kind && it.target == target }
+            if (existing.isEmpty()) {
+                env.rules.add(Rule(kind = kind, target = target, action = RuleAction.BLOCK, createdAt = now))
+            } else {
+                existing.forEach { env.rules.delete(it.id) }
+            }
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -179,7 +210,14 @@ fun NetMapRoot(env: AppEnvironment, onStartCapture: () -> Unit, onStopCapture: (
                         onOpenServerLog = { key, name -> nav.navigate(Routes.serverLog(key, name)) },
                         onOpenServerDetail = { key -> nav.navigate(Routes.serverDetail(key)) },
                         onOpenCountryDetail = { cc -> nav.navigate(Routes.countryDetail(cc)) },
+                        blockedApps = blockedTargets,
+                        onToggleAppBlock = { pkg -> toggleBlock(RuleKind.APP, pkg) },
                     )
+                }
+                composable(Routes.RULES) {
+                    val app = LocalContext.current.applicationContext as android.app.Application
+                    val vm = viewModel { RulesViewModel(env, app) }
+                    RulesScreen(vm)
                 }
                 composable(
                     Routes.APP_LOG,
@@ -223,6 +261,8 @@ fun NetMapRoot(env: AppEnvironment, onStartCapture: () -> Unit, onStopCapture: (
                         vm,
                         onBack = { nav.popBackStack() },
                         onOpenLog = { name -> nav.navigate(Routes.serverLog(key, name)) },
+                        blockedTargets = blockedTargets,
+                        onToggleBlock = toggleBlock,
                     )
                 }
                 composable(Routes.COUNTRY_DETAIL, arguments = listOf(navArgument("cc") { type = NavType.StringType })) { e ->
@@ -232,6 +272,8 @@ fun NetMapRoot(env: AppEnvironment, onStartCapture: () -> Unit, onStopCapture: (
                         vm,
                         onBack = { nav.popBackStack() },
                         onOpenLog = { nav.navigate(Routes.countryLog(cc)) },
+                        blockedTargets = blockedTargets,
+                        onToggleBlock = toggleBlock,
                     )
                 }
                 composable(Routes.EVENT, arguments = listOf(navArgument("id") { type = NavType.LongType })) { e ->
@@ -242,6 +284,8 @@ fun NetMapRoot(env: AppEnvironment, onStartCapture: () -> Unit, onStopCapture: (
                         onBack = { nav.popBackStack() },
                         onOpenApp = { pkg, label -> nav.navigate(Routes.appLog(pkg, label)) },
                         onOpenCountry = { cc -> nav.navigate(Routes.countryLog(cc)) },
+                        blockedTargets = blockedTargets,
+                        onToggleBlock = toggleBlock,
                     )
                 }
                 composable(Routes.SETTINGS) { SettingsScreen(env, onBack = { nav.popBackStack() }) }
