@@ -16,8 +16,10 @@ import org.netmap.core.data.repo.EventRepository
 import org.netmap.core.data.repo.FilterRepository
 import org.netmap.core.model.BackgroundStat
 import org.netmap.core.model.CompareRow
+import org.netmap.core.model.MobileUsage
 import org.netmap.core.model.TimeRange
 import org.netmap.core.model.TimelineBucket
+import java.util.Calendar
 
 /** Zeitraum der Zeitleiste: Säulenbreite und zugehöriger Zeitraum-Filter. */
 enum class TimelinePeriod(val range: TimeRange, val bucketMillis: Long) {
@@ -53,11 +55,30 @@ class TimelineViewModel(
         ticker.flatMapLatest { now -> events.backgroundStats(TimeRange.WEEK, now) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    /** Mobilfunk-Verbrauch je App seit Monatsbeginn, absteigend nach Bytes. */
+    val mobileUsage: StateFlow<List<MobileUsage>> =
+        ticker.flatMapLatest { now -> events.mobileUsage(monthStart(now)) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
     val compare: StateFlow<List<CompareRow>> =
         ticker.flatMapLatest { now -> events.compare(now) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     fun setPeriod(p: TimelinePeriod) {
         periodState.value = p
+    }
+
+    private companion object {
+        /** Monatserster 0 Uhr, lokale Zeitzone. */
+        fun monthStart(now: Long): Long {
+            val c = Calendar.getInstance()
+            c.timeInMillis = now
+            c.set(Calendar.DAY_OF_MONTH, 1)
+            c.set(Calendar.HOUR_OF_DAY, 0)
+            c.set(Calendar.MINUTE, 0)
+            c.set(Calendar.SECOND, 0)
+            c.set(Calendar.MILLISECOND, 0)
+            return c.timeInMillis
+        }
     }
 }

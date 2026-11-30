@@ -48,6 +48,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.netmap.core.model.BackgroundStat
 import org.netmap.core.model.CompareKind
 import org.netmap.core.model.CompareRow
+import org.netmap.core.model.MobileUsage
 import org.netmap.core.model.TimeRange
 import org.netmap.core.model.TimelineBucket
 import org.netmap.core.ui.formatBytes
@@ -57,6 +58,7 @@ import org.netmap.core.ui.R as UiR
 
 private val LockedColor = Color(0xFFEF6C00)
 private val BackgroundColor = Color(0xFF00897B)
+private val MobileColor = Color(0xFF1E88E5)
 private val MaterialSelection = Color(0xFF555555)
 
 /** Verlauf-Tab: Säulendiagramm, darunter Hintergrundverkehr und Wochenvergleich. */
@@ -66,6 +68,7 @@ fun TimelineScreen(vm: TimelineViewModel, onOpenLog: (TimeRange) -> Unit) {
     val buckets by vm.timeline.collectAsStateWithLifecycle()
     val background by vm.background.collectAsStateWithLifecycle()
     val compare by vm.compare.collectAsStateWithLifecycle()
+    val mobile by vm.mobileUsage.collectAsStateWithLifecycle()
     var selected by remember { mutableStateOf<TimelineBucket?>(null) }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
@@ -80,6 +83,9 @@ fun TimelineScreen(vm: TimelineViewModel, onOpenLog: (TimeRange) -> Unit) {
         BarChart(buckets, period, selected) { selected = it }
         selected?.let { b ->
             BucketCard(b, period) { onOpenLog(period.range) }
+        }
+        ExpandableCard(stringResource(R.string.timeline_section_mobile)) {
+            MobileSection(mobile)
         }
         ExpandableCard(stringResource(R.string.timeline_section_bg)) {
             if (background.isEmpty()) Text(stringResource(R.string.detail_empty), Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
@@ -208,6 +214,39 @@ private fun ExpandableCard(title: String, content: @Composable () -> Unit) {
                 Icon(if (open) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, null)
             }
             if (open) content()
+        }
+    }
+}
+
+/** Abschnitt Mobilfunk: Gesamtsumme und Balkenliste je App seit Monatsbeginn. */
+@Composable
+private fun MobileSection(usage: List<MobileUsage>) {
+    val total = usage.sumOf { it.bytes }
+    val max = usage.maxOfOrNull { it.bytes } ?: 0L
+    Column(Modifier.padding(bottom = 8.dp)) {
+        Text(
+            stringResource(R.string.timeline_mobile_total, formatBytes(total)),
+            Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        if (usage.isEmpty()) Text(stringResource(R.string.detail_empty), Modifier.padding(horizontal = 16.dp))
+        usage.forEach { u ->
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        u.appLabel,
+                        Modifier.weight(1f),
+                        style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(formatBytes(u.bytes), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                val fraction = if (max > 0) u.bytes.toFloat() / max else 0f
+                Box(Modifier.fillMaxWidth().padding(top = 4.dp).height(6.dp).background(MaterialTheme.colorScheme.surfaceVariant)) {
+                    Box(Modifier.fillMaxWidth(fraction).fillMaxSize().background(MobileColor))
+                }
+            }
         }
     }
 }

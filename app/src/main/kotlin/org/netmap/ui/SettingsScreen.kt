@@ -67,6 +67,8 @@ fun SettingsScreen(env: AppEnvironment, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     var confirmClear by remember { mutableStateOf(false) }
     var dnsText by remember { mutableStateOf(s.upstreamDns) }
+    var limitText by remember(s.mobileLimitMb) { mutableStateOf(s.mobileLimitMb.toString()) }
+    val limitMb = remember(limitText) { limitText.trim().toIntOrNull()?.coerceAtLeast(0) }
     var storage by remember { mutableStateOf<StorageStats?>(null) }
     var storageLoading by remember { mutableStateOf(false) }
     val dnsValid = remember(dnsText) { runCatching { InetAddresses.parseNumericAddress(dnsText.trim()) }.isSuccess }
@@ -143,10 +145,30 @@ fun SettingsScreen(env: AppEnvironment, onBack: () -> Unit) {
                         FilterChip(
                             selected = s.retentionDays == d,
                             onClick = { change { it.copy(retentionDays = d) } },
-                            label = { Text(if (d == 0) stringResource(R.string.retention_forever) else stringResource(R.string.retention_days, d)) },
+                            label = { Text(if (d == 0) stringResource(R.string.retention_forever_default) else stringResource(R.string.retention_days, d)) },
                         )
                     }
                 }
+            }
+            Toggle(R.string.mobile_limit_warning, R.string.mobile_limit_warning_desc, s.mobileLimitWarning) { v ->
+                change { it.copy(mobileLimitWarning = v) }
+            }
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                OutlinedTextField(
+                    value = limitText,
+                    onValueChange = { limitText = it },
+                    label = { Text(stringResource(R.string.mobile_limit_mb)) },
+                    supportingText = { Text(stringResource(R.string.mobile_limit_mb_hint)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                TextButton(
+                    enabled = limitMb != null && limitMb != s.mobileLimitMb,
+                    onClick = { change { it.copy(mobileLimitMb = limitMb!!) } },
+                ) { Text(stringResource(R.string.action_apply)) }
+            }
+            Toggle(R.string.weekly_report, R.string.weekly_report_desc, s.weeklyReport) { v ->
+                change { it.copy(weeklyReport = v) }
             }
             Toggle(R.string.new_country_alerts, R.string.new_country_alerts_desc, s.newCountryAlerts) { v -> change { it.copy(newCountryAlerts = v) } }
             Toggle(R.string.ask_new_connections, R.string.ask_new_connections_desc, s.askNewConnections) { v -> change { it.copy(askNewConnections = v) } }

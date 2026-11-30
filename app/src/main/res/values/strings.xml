@@ -55,6 +55,13 @@
     <string name="s_data">Data</string>
     <string name="retention">Delete entries older than</string>
     <string name="retention_forever">Never</string>
+    <string name="retention_forever_default">Unlimited (default)</string>
+    <string name="mobile_limit_warning">Mobile data limit warning</string>
+    <string name="mobile_limit_warning_desc">Notify at 80 % and 100 % of the monthly limit.</string>
+    <string name="mobile_limit_mb">Limit in MB per month</string>
+    <string name="mobile_limit_mb_hint">0 = no limit. Warning only applies to mobile connections.</string>
+    <string name="weekly_report">Weekly report</string>
+    <string name="weekly_report_desc">Notification every Monday from 9 o’clock: connections, new servers, trackers, mobile data.</string>
     <string name="retention_days">%1$d days</string>
     <string name="new_country_alerts">Warn about new countries</string>
     <string name="new_country_alerts_desc">Notification when an app contacts a country for the first time.</string>

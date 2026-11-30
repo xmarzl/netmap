@@ -54,6 +54,13 @@
     <string name="s_data">Daten</string>
     <string name="retention">Einträge löschen, älter als</string>
     <string name="retention_forever">Nie</string>
+    <string name="retention_forever_default">Unbegrenzt (Standard)</string>
+    <string name="mobile_limit_warning">Warnung bei Mobilfunk-Limit</string>
+    <string name="mobile_limit_warning_desc">Benachrichtigung bei 80 % und 100 % des Monats-Limits.</string>
+    <string name="mobile_limit_mb">Limit in MB pro Monat</string>
+    <string name="mobile_limit_mb_hint">0 = aus. Die Warnung zählt nur Verbindungen über Mobilfunk.</string>
+    <string name="weekly_report">Wochenbericht</string>
+    <string name="weekly_report_desc">Benachrichtigung jeden Montag ab 9 Uhr: Verbindungen, neue Server, Tracker, Mobilfunk.</string>
     <string name="retention_days">%1$d Tage</string>
     <string name="new_country_alerts">Bei neuen Ländern warnen</string>
     <string name="new_country_alerts_desc">Benachrichtigung, wenn eine App erstmals ein Land kontaktiert.</string>

@@ -35,6 +35,8 @@
     <string name="timeline_total">Alle</string>
     <string name="timeline_locked">Handy gesperrt</string>
     <string name="timeline_background">Hintergrund</string>
+    <string name="timeline_section_mobile">Mobilfunk seit Monatsbeginn</string>
+    <string name="timeline_mobile_total">Gesamt: %1$s mobil</string>
     <string name="timeline_section_bg">Hintergrundverkehr</string>
     <string name="timeline_section_compare">Diese Woche gegen letzte Woche</string>
     <string name="timeline_bg_count">%1$d von %2$d</string>
