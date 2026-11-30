@@ -12,6 +12,7 @@ import org.netmap.core.model.BackgroundStat
 import org.netmap.core.model.ConnectionEvent
 import org.netmap.core.model.CountryStat
 import org.netmap.core.model.FlowStatus
+import org.netmap.core.model.MobileUsage
 import org.netmap.core.model.PlaceAppStat
 import org.netmap.core.model.PurposeStat
 import org.netmap.core.model.ServerAppStat
@@ -254,6 +255,31 @@ interface EventDao {
            FROM events WHERE timestamp >= :since GROUP BY packageName ORDER BY backgroundCount DESC""",
     )
     fun backgroundStats(since: Long): Flow<List<BackgroundStat>>
+
+    /** Mobilfunk-Verbrauch je App: Bytes und Anzahl der Einträge mit mobile = 1, absteigend nach Bytes. */
+    @Query(
+        """SELECT packageName, MAX(appLabel) AS appLabel, SUM(bytesOut + bytesIn) AS bytes, COUNT(*) AS count
+           FROM events WHERE mobile = 1 AND timestamp >= :since
+           GROUP BY packageName ORDER BY bytes DESC""",
+    )
+    fun mobileUsage(since: Long): Flow<List<MobileUsage>>
+
+    /** Summe der Mobilfunk-Bytes (mobile = 1) seit [since], null wenn keine Einträge. */
+    @Query("SELECT SUM(bytesOut + bytesIn) FROM events WHERE mobile = 1 AND timestamp >= :since")
+    suspend fun mobileBytesSince(since: Long): Long?
+
+    /** Anzahl Tracker-Verbindungen (purpose = TRACKER) seit [since]. */
+    @Query("SELECT COUNT(*) FROM events WHERE timestamp >= :since AND purpose = 'TRACKER'")
+    suspend fun trackerCountSince(since: Long): Int
+
+    /** Anzahl Server, die seit [since] zum ersten Mal kontaktiert wurden. */
+    @Query(
+        """SELECT COUNT(*) FROM (
+             SELECT $SERVER_KEY AS k, MIN(timestamp) AS firstSeen
+             FROM events WHERE protocol != 'DNS' GROUP BY $SERVER_KEY
+           ) WHERE firstSeen >= :since""",
+    )
+    suspend fun newServerCountSince(since: Long): Int
 
     // ---------------------------------------------------------------- Nachtragen des Zwecks (Backfill)
 

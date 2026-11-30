@@ -11,6 +11,7 @@ import org.netmap.core.model.CountryStat
 import org.netmap.core.model.EventFilter
 import org.netmap.core.model.FlowStatus
 import org.netmap.core.model.LogScope
+import org.netmap.core.model.MobileUsage
 import org.netmap.core.model.Place
 import org.netmap.core.model.Purpose
 import org.netmap.core.model.PurposeClassifier
@@ -74,6 +75,18 @@ interface EventRepository {
 
     /** Hintergrundverkehr je App: Anzahl und Bytes im Hintergrund und gesamt. */
     fun backgroundStats(range: TimeRange, now: Long): Flow<List<BackgroundStat>>
+
+    /** Mobilfunk-Verbrauch je App (mobile = 1): Bytes und Anzahl, absteigend nach Bytes. */
+    fun mobileUsage(sinceMillis: Long): Flow<List<MobileUsage>>
+
+    /** Summe der Mobilfunk-Bytes (mobile = 1) seit [sinceMillis], 0 wenn keine Einträge. */
+    suspend fun mobileBytesSince(sinceMillis: Long): Long
+
+    /** Anzahl Tracker-Verbindungen seit [sinceMillis]. */
+    suspend fun trackerCountSince(sinceMillis: Long): Int
+
+    /** Anzahl Server, die seit [sinceMillis] zum ersten Mal kontaktiert wurden. */
+    suspend fun newServerCountSince(sinceMillis: Long): Int
 
     /** Liefert alle passenden Einträge in Blöcken (für den Export). */
     suspend fun export(filter: EventFilter, scope: LogScope, now: Long, sink: suspend (List<ConnectionEvent>) -> Unit)

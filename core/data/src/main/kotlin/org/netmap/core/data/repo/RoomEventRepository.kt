@@ -19,6 +19,7 @@ import org.netmap.core.model.ConnectionEvent
 import org.netmap.core.model.CountryStat
 import org.netmap.core.model.EventFilter
 import org.netmap.core.model.LogScope
+import org.netmap.core.model.MobileUsage
 import org.netmap.core.model.Place
 import org.netmap.core.model.PurposeClassifier
 import org.netmap.core.model.PurposeStat
@@ -126,6 +127,14 @@ class RoomEventRepository(
 
     override fun backgroundStats(range: TimeRange, now: Long): Flow<List<BackgroundStat>> =
         dao.backgroundStats(range.since(now))
+
+    override fun mobileUsage(sinceMillis: Long): Flow<List<MobileUsage>> = dao.mobileUsage(sinceMillis)
+
+    override suspend fun mobileBytesSince(sinceMillis: Long): Long = dao.mobileBytesSince(sinceMillis) ?: 0L
+
+    override suspend fun trackerCountSince(sinceMillis: Long): Int = dao.trackerCountSince(sinceMillis)
+
+    override suspend fun newServerCountSince(sinceMillis: Long): Int = dao.newServerCountSince(sinceMillis)
 
     override suspend fun backfillPurposes(classifier: PurposeClassifier): Int {
         var changed = 0

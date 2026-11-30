@@ -139,6 +139,14 @@ data class BackgroundStat(
     val backgroundBytes: Long,
 )
 
+/** Mobilfunk-Verbrauch einer App: Bytes und Anzahl der Verbindungen mit mobile = 1. */
+data class MobileUsage(
+    val packageName: String,
+    val appLabel: String,
+    val bytes: Long,
+    val count: Int,
+)
+
 /** Fasst Orte (pro App) zu Orten (alle Apps) zusammen. */
 fun List<PlaceAppStat>.toPlaces(): List<Place> =
     groupBy { it.lat to it.lon }.map { (_, rows) ->

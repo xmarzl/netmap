@@ -64,6 +64,8 @@ data class ConnectionEvent(
     val screenOn: Boolean? = null,
     /** War die App sichtbar (Vordergrund)? null = unbekannt. */
     val appForeground: Boolean? = null,
+    /** Lief die Verbindung über Mobilfunk? null = unbekannt (alte Daten). */
+    val mobile: Boolean? = null,
 ) {
     /** Bester verfügbarer Name der Gegenstelle. */
     val displayHost: String get() = domain ?: sni ?: ip

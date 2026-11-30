@@ -18,13 +18,23 @@ data class AppCountry(
     val firstSeen: Long,
 )
 
-@Database(entities = [ConnectionEvent::class, AppCountry::class, Rule::class], version = 4, exportSchema = true)
+@Database(entities = [ConnectionEvent::class, AppCountry::class, Rule::class], version = 5, exportSchema = true)
 abstract class NetMapDatabase : RoomDatabase() {
     abstract fun events(): EventDao
 
     abstract fun rules(): RuleDao
 
     companion object {
+        /**
+         * Version 4 → 5: neue Spalte mobile (nullable Boolean, true = Mobilfunk).
+         * Alte Zeilen bleiben unverändert (NULL = unbekannt), kein Datenverlust.
+         */
+        private val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE events ADD COLUMN mobile INTEGER")
+            }
+        }
+
         /**
          * Version 3 → 4: neue Spalten screenOn, appForeground (beide nullable Boolean).
          * Alte Zeilen bleiben unverändert (NULL = unbekannt), kein Datenverlust.
@@ -85,7 +95,7 @@ abstract class NetMapDatabase : RoomDatabase() {
 
         fun create(context: Context): NetMapDatabase =
             Room.databaseBuilder(context.applicationContext, NetMapDatabase::class.java, "netmap.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                 .build()
 
         fun inMemory(context: Context): NetMapDatabase =
