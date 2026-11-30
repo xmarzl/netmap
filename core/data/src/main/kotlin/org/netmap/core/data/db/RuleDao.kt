@@ -22,6 +22,13 @@ interface RuleDao {
     @Insert
     suspend fun insert(rule: Rule): Long
 
+    @Insert
+    suspend fun insertAll(rules: List<Rule>)
+
+    /** Alle importierten Sperr-Regeln (DOMAIN + BLOCK + Notiz „Import“) entfernen. */
+    @Query("DELETE FROM rules WHERE kind = 'DOMAIN' AND action = 'BLOCK' AND note = 'Import'")
+    suspend fun deleteImported()
+
     @Update
     suspend fun update(rule: Rule)
 

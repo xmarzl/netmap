@@ -13,6 +13,12 @@ class RuleRepository(private val dao: RuleDao) {
 
     suspend fun add(rule: Rule): Long = dao.insert(rule)
 
+    /** Viele Regeln auf einmal (Listen-Import). */
+    suspend fun addAll(rules: List<Rule>) = dao.insertAll(rules)
+
+    /** Alle importierten Regeln (DOMAIN + BLOCK, Notiz „Import“) löschen. */
+    suspend fun deleteImported(): Int = dao.deleteImported()
+
     suspend fun update(rule: Rule) = dao.update(rule)
 
     suspend fun delete(id: Long) = dao.delete(id)
