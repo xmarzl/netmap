@@ -28,4 +28,8 @@
     <string name="section_servers">Server</string>
     <string name="show_connections">Verbindungen anzeigen</string>
     <string name="detail_empty">Keine Daten.</string>
+    <string name="block">Sperren</string>
+    <string name="unblock">Entsperren</string>
+    <string name="block_confirm">„%1$s“ sperren? Seine Verbindungen werden dann blockiert.</string>
+    <string name="cancel">Abbrechen</string>
 </resources>

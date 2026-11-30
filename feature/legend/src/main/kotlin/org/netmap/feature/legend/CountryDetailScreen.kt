@@ -16,11 +16,15 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -79,10 +83,25 @@ fun CountryDetailScreen(
     vm: CountryDetailViewModel,
     onBack: () -> Unit,
     onOpenLog: () -> Unit,
+    blockedTargets: Set<String> = emptySet(),
+    onToggleBlock: (org.netmap.core.model.RuleKind, String) -> Unit = { _, _ -> },
 ) {
     val apps by vm.apps.collectAsStateWithLifecycle()
     val servers by vm.servers.collectAsStateWithLifecycle()
     val unknownCountry = stringResource(UiR.string.unknown_country)
+    var confirm by remember { mutableStateOf(false) }
+    val blocked = vm.countryCode in blockedTargets
+    if (confirm) {
+        ConfirmBlockDialog(
+            name = countryDisplayName(vm.countryCode, null, unknownCountry),
+            blocked = blocked,
+            onConfirm = {
+                onToggleBlock(org.netmap.core.model.RuleKind.COUNTRY, vm.countryCode)
+                confirm = false
+            },
+            onDismiss = { confirm = false },
+        )
+    }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -107,7 +126,11 @@ fun CountryDetailScreen(
             if (servers.isEmpty()) Text(stringResource(R.string.detail_empty), style = MaterialTheme.typography.bodyMedium)
             servers.forEach { s -> ServerEntry(s) }
             Spacer(Modifier.padding(12.dp))
-            Button(onClick = onOpenLog, modifier = Modifier.fillMaxWidth()) {
+            Button(onClick = { confirm = true }, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(if (blocked) R.string.unblock else R.string.block))
+            }
+            Spacer(Modifier.padding(8.dp))
+            OutlinedButton(onClick = onOpenLog, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.show_connections))
             }
         }

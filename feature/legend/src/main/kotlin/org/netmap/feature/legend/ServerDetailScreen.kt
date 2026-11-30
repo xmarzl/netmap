@@ -24,6 +24,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -76,6 +79,8 @@ fun ServerDetailScreen(
     vm: ServerDetailViewModel,
     onBack: () -> Unit,
     onOpenLog: (name: String) -> Unit,
+    blockedTargets: Set<String> = emptySet(),
+    onToggleBlock: (org.netmap.core.model.RuleKind, String) -> Unit = { _, _ -> },
 ) {
     val detail by vm.detail.collectAsStateWithLifecycle()
     Scaffold(
@@ -93,15 +98,43 @@ fun ServerDetailScreen(
             Text(stringResource(R.string.detail_empty), Modifier.padding(pad).padding(24.dp), style = MaterialTheme.typography.bodyMedium)
             return@Scaffold
         }
-        ServerDetailContent(d, Modifier.padding(pad).fillMaxSize(), onOpenLog)
+        ServerDetailContent(
+            d,
+            Modifier.padding(pad).fillMaxSize(),
+            onOpenLog,
+            blockedTargets,
+            onToggleBlock,
+        )
     }
 }
 
 @Composable
-private fun ServerDetailContent(d: ServerDetailData, modifier: Modifier, onOpenLog: (String) -> Unit) {
+private fun ServerDetailContent(
+    d: ServerDetailData,
+    modifier: Modifier,
+    onOpenLog: (String) -> Unit,
+    blockedTargets: Set<String>,
+    onToggleBlock: (org.netmap.core.model.RuleKind, String) -> Unit,
+) {
     val s = d.server
     val unknownCountry = stringResource(UiR.string.unknown_country)
     val unknown = stringResource(UiR.string.unknown)
+    var confirm by remember { mutableStateOf(false) }
+    // Ziel der Schnellsperre: Servername als Domain, sonst die erste IP.
+    val blockKind = if (s.displayName.contains('.')) org.netmap.core.model.RuleKind.DOMAIN else org.netmap.core.model.RuleKind.IP
+    val blockTarget = if (blockKind == org.netmap.core.model.RuleKind.DOMAIN) s.displayName else s.ipList.firstOrNull() ?: return
+    val blocked = blockTarget in blockedTargets
+    if (confirm) {
+        ConfirmBlockDialog(
+            name = blockTarget,
+            blocked = blocked,
+            onConfirm = {
+                onToggleBlock(blockKind, blockTarget)
+                confirm = false
+            },
+            onDismiss = { confirm = false },
+        )
+    }
     Column(modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
         Text(s.displayName, style = MaterialTheme.typography.titleLarge)
         Spacer(Modifier.padding(4.dp))
@@ -113,6 +146,9 @@ private fun ServerDetailContent(d: ServerDetailData, modifier: Modifier, onOpenL
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             s.purpose?.takeIf { it != Purpose.OTHER }?.let { PurposeChip(it) }
+        }
+        Button(onClick = { confirm = true }) {
+            Text(stringResource(if (blocked) R.string.unblock else R.string.block))
         }
         Spacer(Modifier.padding(8.dp))
         SelectionContainer {

@@ -17,10 +17,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -35,6 +38,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -72,6 +76,8 @@ fun LegendScreen(
     onOpenServerLog: (serverKey: String, name: String) -> Unit,
     onOpenServerDetail: (serverKey: String) -> Unit,
     onOpenCountryDetail: (countryCode: String) -> Unit,
+    blockedApps: Set<String> = emptySet(),
+    onToggleAppBlock: (packageName: String) -> Unit = {},
 ) {
     val filter by vm.filter.collectAsStateWithLifecycle()
     val sort by vm.sort.collectAsStateWithLifecycle()
@@ -84,6 +90,19 @@ fun LegendScreen(
         countriesRaw.sortedBy(sort) { countryDisplayName(it.countryCode, it.countryName, unknown) }
     }
     val sortEntries = if (tab == 0) SortOrder.entries else SortOrder.entries.filter { it != SortOrder.SCORE }
+    var blockRequest by remember { mutableStateOf<String?>(null) }
+    blockRequest?.let { pkg ->
+        val label = apps.firstOrNull { it.app.packageName == pkg }?.app?.appLabel ?: pkg
+        ConfirmBlockDialog(
+            name = label,
+            blocked = pkg in blockedApps,
+            onConfirm = {
+                onToggleAppBlock(pkg)
+                blockRequest = null
+            },
+            onDismiss = { blockRequest = null },
+        )
+    }
 
     Column(Modifier.fillMaxSize()) {
         OutlinedTextField(
@@ -151,6 +170,8 @@ fun LegendScreen(
                             a.app.packageName in filter.apps,
                             { vm.toggleApp(a.app.packageName) },
                             { onOpenAppLog(a.app.packageName, a.app.appLabel) },
+                            a.app.packageName in blockedApps,
+                            { blockRequest = a.app.packageName },
                         )
                         HorizontalDivider()
                     }
@@ -211,7 +232,7 @@ private fun sortLabel(s: SortOrder): String = stringResource(
 )
 
 @Composable
-private fun AppRow(a: ScoredApp, selected: Boolean, onToggle: () -> Unit, onLog: () -> Unit) {
+private fun AppRow(a: ScoredApp, selected: Boolean, onToggle: () -> Unit, onLog: () -> Unit, blocked: Boolean, onBlock: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(start = 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Checkbox(checked = selected, onCheckedChange = { onToggle() })
         AppIcon(a.app.packageName, size = 32.dp)
@@ -223,8 +244,31 @@ private fun AppRow(a: ScoredApp, selected: Boolean, onToggle: () -> Unit, onLog:
         ScoreBadge(a.trackerScore)
         Spacer(Modifier.width(6.dp))
         AppDot(a.app.packageName)
+        IconButton(onClick = onBlock) {
+            Icon(
+                Icons.Filled.Block,
+                stringResource(if (blocked) R.string.unblock else R.string.block),
+                tint = if (blocked) MaterialTheme.colorScheme.error else LocalContentColor.current,
+            )
+        }
         IconButton(onClick = onLog) { Icon(Icons.AutoMirrored.Filled.List, stringResource(R.string.open_log)) }
     }
+}
+
+/** Bestätigung für Schnellsperren. */
+@Composable
+fun ConfirmBlockDialog(name: String, blocked: Boolean, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(if (blocked) R.string.unblock else R.string.block)) },
+        text = { Text(stringResource(R.string.block_confirm, name)) },
+        confirmButton = {
+            TextButton(onClick = onConfirm) { Text(stringResource(if (blocked) R.string.unblock else R.string.block)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+        },
+    )
 }
 
 @Composable

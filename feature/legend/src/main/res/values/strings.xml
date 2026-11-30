@@ -28,4 +28,8 @@
     <string name="section_servers">Servers</string>
     <string name="show_connections">Show connections</string>
     <string name="detail_empty">No data.</string>
+    <string name="block">Block</string>
+    <string name="unblock">Unblock</string>
+    <string name="block_confirm">Block “%1$s”? Its connections will then be blocked.</string>
+    <string name="cancel">Cancel</string>
 </resources>
