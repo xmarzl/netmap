@@ -42,5 +42,10 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+
+        <!-- Aktionen „Sperren“/„Erlauben“ der Neue-Verbindung-Benachrichtigung -->
+        <receiver
+            android:name=".service.RuleActionReceiver"
+            android:exported="false" />
     </application>
 </manifest>

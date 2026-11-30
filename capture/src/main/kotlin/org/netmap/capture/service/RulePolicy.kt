@@ -13,6 +13,7 @@ import org.netmap.capture.engine.FlowPolicy
 import org.netmap.capture.record.DnsCache
 import org.netmap.capture.record.UidResolver
 import org.netmap.core.data.AppDirectory
+import org.netmap.core.model.AppInfo
 import org.netmap.core.model.GeoResolver
 import org.netmap.core.model.ListMode
 import org.netmap.core.model.NetType
@@ -47,6 +48,12 @@ class RulePolicy(
     @Volatile private var listMode: ListMode = ListMode.BLOCKLIST
     @Volatile private var netType: NetType = NetType.ANY
 
+    /** „Bei neuen Verbindungen fragen“ eingeschaltet? (vom Dienst gesetzt) */
+    @Volatile var askNew: () -> Boolean = { false }
+
+    /** Neue Verbindung gemeldet: (App, Ziel-IP, Domain oder null, gesperrt). */
+    @Volatile var onNewConnection: (AppInfo, String, String?, Boolean) -> Unit = { _, _, _, _ -> }
+
     private val uidCache = object : LinkedHashMap<String, Int>(256, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Int>?) = size > UID_CACHE_MAX
     }
@@ -70,19 +77,23 @@ class RulePolicy(
         val packageName = apps.resolve(uid).packageName
         if (packageName == context.packageName) return true
         val now = System.currentTimeMillis()
+        val domain = dnsCache.get(flow.remoteAddress)
         val verdict = RuleEngine(listMode).evaluate(
             rules,
             FlowContext(
                 packageName = packageName,
                 ip = flow.remoteAddress.hostAddress ?: "",
                 countryCode = runCatching { geo.resolve(flow.remoteAddress)?.countryCode }.getOrNull(),
-                domain = dnsCache.get(flow.remoteAddress),
+                domain = domain,
                 netType = netType,
                 foreground = foregroundOf(packageName, now),
                 nowMillis = now,
                 zoneOffsetMillis = TimeZone.getDefault().getOffset(now).toLong(),
             ),
         )
+        if (askNew()) {
+            onNewConnection(apps.resolve(uid), flow.remoteAddress.hostAddress ?: "", domain, verdict.action == RuleAction.BLOCK)
+        }
         return verdict.action != RuleAction.BLOCK
     }
 

@@ -110,6 +110,9 @@ class CaptureVpnService : VpnService() {
 
     private fun start() {
         val settings = env.settings.current
+        val notifier = NewConnectionNotifier(applicationContext, env.events)
+        rulePolicy.askNew = { env.settings.current.askNewConnections }
+        rulePolicy.onNewConnection = notifier::onNewConnection
         goForeground(settings.captureMode)
         if (session != null) return
         if (stopping?.isActive == true) {

@@ -15,8 +15,11 @@ import org.netmap.core.model.CaptureMode
 object CaptureNotifications {
     const val CHANNEL_CAPTURE = "capture"
     const val CHANNEL_ALERTS = "alerts"
+    const val CHANNEL_NEW_CONNECTIONS = "new_connections"
     const val ID_RUNNING = 1
     const val ID_STOPPED = 2
+    private const val GROUP_NEW_CONNECTION = "new_connection"
+    private const val ID_NEW_CONNECTION_SUMMARY = 3000
 
     /** Extra für die Start-Activity: Erfassung (nach Zustimmung) starten. */
     const val EXTRA_START_CAPTURE = "org.netmap.extra.START_CAPTURE"
@@ -32,6 +35,12 @@ object CaptureNotifications {
         nm.createNotificationChannel(
             NotificationChannel(CHANNEL_ALERTS, ctx.getString(R.string.channel_alerts), NotificationManager.IMPORTANCE_DEFAULT).apply {
                 description = ctx.getString(R.string.channel_alerts_desc)
+            },
+        )
+        nm.createNotificationChannel(
+            NotificationChannel(CHANNEL_NEW_CONNECTIONS, ctx.getString(R.string.channel_new_connections), NotificationManager.IMPORTANCE_LOW).apply {
+                description = ctx.getString(R.string.channel_new_connections_desc)
+                setShowBadge(false)
             },
         )
     }
@@ -99,6 +108,60 @@ object CaptureNotifications {
             .setGroup("new_country")
             .build()
         notify(ctx, 1000 + (app.packageName.hashCode() and 0xFFFF), n)
+    }
+
+    /** Benachrichtigung über eine neue Verbindung (App + Ziel noch nie gesehen). */
+    fun newConnection(ctx: Context, app: AppInfo, target: String, kind: org.netmap.core.model.RuleKind, blocked: Boolean) {
+        if (!NotificationManagerCompat.from(ctx).areNotificationsEnabled()) return
+        val id = 2000 + (target.hashCode() and 0xFFFF)
+        val n = NotificationCompat.Builder(ctx, CHANNEL_NEW_CONNECTIONS)
+            .setSmallIcon(R.drawable.ic_stat_netmap)
+            .setContentTitle(ctx.getString(R.string.notif_new_connection_title, app.label))
+            .setContentText(
+                if (blocked) ctx.getString(R.string.notif_new_connection_blocked, target)
+                else ctx.getString(R.string.notif_new_connection_text, target),
+            )
+            .setAutoCancel(true)
+            .setContentIntent(openAppIntent(ctx))
+            .setGroup(GROUP_NEW_CONNECTION)
+            .addAction(0, ctx.getString(R.string.notif_action_block), ruleActionPending(ctx, id, target, kind, allow = false))
+            .addAction(0, ctx.getString(R.string.notif_action_allow), ruleActionPending(ctx, id, target, kind, allow = true))
+            .build()
+        notify(ctx, id, n)
+    }
+
+    /** Sammelmeldung für weitere neue Verbindungen innerhalb der Drosselung. */
+    fun newConnectionSummary(ctx: Context, count: Int) {
+        if (!NotificationManagerCompat.from(ctx).areNotificationsEnabled()) return
+        val n = NotificationCompat.Builder(ctx, CHANNEL_NEW_CONNECTIONS)
+            .setSmallIcon(R.drawable.ic_stat_netmap)
+            .setContentTitle(ctx.getString(R.string.notif_new_connection_summary, count))
+            .setAutoCancel(true)
+            .setContentIntent(openAppIntent(ctx))
+            .setGroup(GROUP_NEW_CONNECTION)
+            .setGroupSummary(true)
+            .build()
+        notify(ctx, ID_NEW_CONNECTION_SUMMARY, n)
+    }
+
+    private fun ruleActionPending(
+        ctx: Context,
+        id: Int,
+        target: String,
+        kind: org.netmap.core.model.RuleKind,
+        allow: Boolean,
+    ): PendingIntent? {
+        val i = Intent(ctx, RuleActionReceiver::class.java)
+            .setAction(if (allow) RuleActionReceiver.ACTION_ALLOW else RuleActionReceiver.ACTION_BLOCK)
+            .putExtra(RuleActionReceiver.EXTRA_TARGET, target)
+            .putExtra(RuleActionReceiver.EXTRA_KIND, kind.name)
+            .putExtra(RuleActionReceiver.EXTRA_ID, id)
+        return PendingIntent.getBroadcast(
+            ctx,
+            id * 2 + (if (allow) 1 else 0),
+            i,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
     }
 
     private fun notify(ctx: Context, id: Int, n: Notification) {
