@@ -1,9 +1,6 @@
 package org.netmap.capture.service
 
 import android.content.Context
-import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
-import android.net.NetworkRequest
 import org.netmap.capture.engine.Flow
 import org.netmap.capture.engine.FlowPolicy
 import org.netmap.capture.record.DnsCache
@@ -40,11 +37,12 @@ class RulePolicy(
     @Volatile var dnsCache: DnsCache,
     /** Vordergrund-Erkennung, geteilt mit dem EventRecorder. */
     private val foreground: ForegroundDetector,
+    /** Netzart-Erkennung, geteilt mit dem EventRecorder (Spalte mobile). */
+    private val networkState: NetworkState,
 ) : FlowPolicy {
 
     @Volatile private var rules: List<Rule> = emptyList()
     @Volatile private var listMode: ListMode = ListMode.BLOCKLIST
-    @Volatile private var netType: NetType = NetType.ANY
 
     /** „Bei neuen Verbindungen fragen“ eingeschaltet? (vom Dienst gesetzt) */
     @Volatile var askNew: () -> Boolean = { false }
@@ -61,7 +59,6 @@ class RulePolicy(
     init {
         scope.launch { rulesSource.collect { rules = it } }
         scope.launch { listModeSource.collect { listMode = it } }
-        registerNetworkCallback()
     }
 
     override fun allow(flow: Flow): Boolean {
@@ -78,7 +75,7 @@ class RulePolicy(
                 ip = flow.remoteAddress.hostAddress ?: "",
                 countryCode = runCatching { geo.resolve(flow.remoteAddress)?.countryCode }.getOrNull(),
                 domain = domain,
-                netType = netType,
+                netType = networkState.currentNetType(),
                 foreground = foreground.foregroundOf(packageName, now),
                 nowMillis = now,
                 zoneOffsetMillis = TimeZone.getDefault().getOffset(now).toLong(),
@@ -90,6 +87,8 @@ class RulePolicy(
         return verdict.action != RuleAction.BLOCK
     }
 
+    private fun registerNetworkCallback() = Unit
+
     private fun uidOf(flow: Flow): Int {
         val key = "${flow.ipVersion}|${flow.localAddress.hostAddress}:${flow.localPort}" +
             "|${flow.remoteAddress.hostAddress}:${flow.remotePort}"
@@ -97,21 +96,6 @@ class RulePolicy(
         val uid = runCatching { uids.uidOf(flow) }.getOrDefault(Flow.UID_UNKNOWN)
         if (uid != Flow.UID_UNKNOWN) synchronized(uidCache) { uidCache[key] = uid }
         return uid
-    }
-
-    private fun registerNetworkCallback() {
-        val cm = context.getSystemService(ConnectivityManager::class.java) ?: return
-        runCatching {
-            cm.registerNetworkCallback(NetworkRequest.Builder().build(), object : ConnectivityManager.NetworkCallback() {
-                override fun onCapabilitiesChanged(network: android.net.Network, caps: NetworkCapabilities) {
-                    netType = when {
-                        caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> NetType.WIFI
-                        caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> NetType.MOBILE
-                        else -> NetType.ANY
-                    }
-                }
-            })
-        }
     }
 
     private companion object {

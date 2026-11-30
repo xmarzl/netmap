@@ -54,6 +54,9 @@ class CaptureVpnService : VpnService() {
     /** Vordergrund-Erkennung, geteilt von Regel-Prüfung und Aufzeichnung. */
     private val foregroundDetector: ForegroundDetector by lazy { ForegroundDetector(applicationContext) }
 
+    /** Netzart-Erkennung (Mobilfunk/WLAN), geteilt von Regel-Prüfung und Aufzeichnung. */
+    private val networkState: NetworkState by lazy { NetworkState(applicationContext) }
+
     private val rulePolicy: RulePolicy by lazy {
         RulePolicy(
             context = applicationContext,
@@ -64,6 +67,7 @@ class CaptureVpnService : VpnService() {
             geo = env.geo,
             dnsCache = DnsCache(),
             foreground = foregroundDetector,
+            networkState = networkState,
         )
     }
 
@@ -186,6 +190,7 @@ class CaptureVpnService : VpnService() {
                     runCatching { pm?.isInteractive == true }.getOrDefault(false)
                 },
                 isForeground = { pkg -> foregroundDetector.foregroundOf(pkg, System.currentTimeMillis()) },
+                isMobile = { networkState.isMobile() },
             )
             recorder.start(controller.scope)
             rulePolicy.dnsCache = recorder.dnsCache
@@ -204,6 +209,9 @@ class CaptureVpnService : VpnService() {
             env.settings.update { it.copy(captureWanted = true) }
             CaptureNotifications.cancelStopped(this)
             startTicker(s)
+            controller.scope.launch {
+                runCatching { UsageReports.maybeWeeklyReport(applicationContext, env.events, env.settings) }
+            }
         } catch (e: Exception) {
             fail(e.message ?: e.javaClass.simpleName)
         }
@@ -296,6 +304,10 @@ class CaptureVpnService : VpnService() {
                     }
                 }
                 if (tick > 0 && tick % CLEANUP_EVERY == 0L) cleanup()
+                // Limit-Warnung alle 5 Minuten (TICK_MS = 2 s → alle 150 Ticks)
+                if (tick % LIMIT_CHECK_EVERY == 0L) {
+                    runCatching { UsageReports.checkMobileLimit(applicationContext, env.events, env.settings) }
+                }
                 tick++
                 delay(TICK_MS)
             }
@@ -341,5 +353,6 @@ class CaptureVpnService : VpnService() {
         private const val TICK_MS = 2000L
         private const val NOTIFY_EVERY = 15L // alle 30 s
         private const val CLEANUP_EVERY = 10_800L // alle 6 h
+        private const val LIMIT_CHECK_EVERY = 150L // alle 5 Minuten
     }
 }

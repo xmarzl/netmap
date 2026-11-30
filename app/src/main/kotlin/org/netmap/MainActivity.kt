@@ -10,6 +10,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.CompositionLocalProvider
 import org.netmap.capture.service.CaptureNotifications
 import org.netmap.core.ui.LocalAppDirectory
@@ -40,6 +42,10 @@ class MainActivity : ComponentActivity() {
             }
         }
         handleIntent(intent)
+        // Wochenbericht prüfen, falls der Dienst nicht läuft (sonst erledigt der Dienst das)
+        kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
+            runCatching { org.netmap.capture.service.UsageReports.maybeWeeklyReport(this@MainActivity, env.events, env.settings) }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {

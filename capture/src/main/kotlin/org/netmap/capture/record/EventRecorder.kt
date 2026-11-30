@@ -55,6 +55,8 @@ class EventRecorder(
     private val screenOn: () -> Boolean = { false },
     /** War die App sichtbar? null = unbekannt (Vordergrund-Abfrage, vom Dienst gebaut). */
     private val isForeground: (packageName: String) -> Boolean? = { null },
+    /** Lief die Verbindung über Mobilfunk? null = unbekannt, vom Dienst aus der Netzart gebaut. */
+    private val isMobile: () -> Boolean? = { null },
 ) : EngineListener {
 
     private sealed interface Msg
@@ -172,6 +174,7 @@ class EventRecorder(
             purpose = purposeOf(flow.domain),
             screenOn = screenOn(),
             appForeground = isForeground(app.packageName),
+            mobile = isMobile(),
         )
         pendingFlows += flow
         active[flow.id] = flow
@@ -231,6 +234,7 @@ class EventRecorder(
             purpose = purposeOf(name),
             screenOn = screenOn(),
             appForeground = isForeground(app.packageName),
+            mobile = isMobile(),
         )
     }
 

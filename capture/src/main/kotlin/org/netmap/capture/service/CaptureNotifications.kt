@@ -16,8 +16,12 @@ object CaptureNotifications {
     const val CHANNEL_CAPTURE = "capture"
     const val CHANNEL_ALERTS = "alerts"
     const val CHANNEL_NEW_CONNECTIONS = "new_connections"
+    const val CHANNEL_LIMIT = "limit"
     const val ID_RUNNING = 1
     const val ID_STOPPED = 2
+    const val ID_MOBILE_LIMIT_80 = 4001
+    const val ID_MOBILE_LIMIT_100 = 4002
+    const val ID_WEEKLY_REPORT = 4003
     private const val GROUP_NEW_CONNECTION = "new_connection"
     private const val ID_NEW_CONNECTION_SUMMARY = 3000
 
@@ -41,6 +45,11 @@ object CaptureNotifications {
             NotificationChannel(CHANNEL_NEW_CONNECTIONS, ctx.getString(R.string.channel_new_connections), NotificationManager.IMPORTANCE_LOW).apply {
                 description = ctx.getString(R.string.channel_new_connections_desc)
                 setShowBadge(false)
+            },
+        )
+        nm.createNotificationChannel(
+            NotificationChannel(CHANNEL_LIMIT, ctx.getString(R.string.channel_limit), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = ctx.getString(R.string.channel_limit_desc)
             },
         )
     }
@@ -142,6 +151,38 @@ object CaptureNotifications {
             .setGroupSummary(true)
             .build()
         notify(ctx, ID_NEW_CONNECTION_SUMMARY, n)
+    }
+
+    /** Warnung: Mobilfunk-Verbrauch hat [percent] % des Monats-Limits erreicht. */
+    fun mobileLimit(ctx: Context, id: Int, percent: Int, usedMb: Int, limitMb: Int) {
+        val n = NotificationCompat.Builder(ctx, CHANNEL_LIMIT)
+            .setSmallIcon(R.drawable.ic_stat_netmap)
+            .setContentTitle(ctx.getString(R.string.notif_mobile_limit_title, percent))
+            .setContentText(ctx.getString(R.string.notif_mobile_limit_text, usedMb, limitMb))
+            .setAutoCancel(true)
+            .setContentIntent(openAppIntent(ctx))
+            .build()
+        notify(ctx, id, n)
+    }
+
+    /** Wöchentlicher Bericht: Verbindungen, neue Server, Tracker-Verbindungen, Mobilfunk-MB. */
+    fun weeklyReport(ctx: Context, connections: Int, newServers: Int, trackers: Int, mobileMb: Int) {
+        val n = NotificationCompat.Builder(ctx, CHANNEL_LIMIT)
+            .setSmallIcon(R.drawable.ic_stat_netmap)
+            .setContentTitle(ctx.getString(R.string.notif_weekly_report_title))
+            .setStyle(
+                NotificationCompat.BigTextStyle()
+                    .bigText(
+                        ctx.getString(
+                            R.string.notif_weekly_report_text,
+                            connections, newServers, trackers, mobileMb,
+                        ),
+                    ),
+            )
+            .setAutoCancel(true)
+            .setContentIntent(openAppIntent(ctx))
+            .build()
+        notify(ctx, ID_WEEKLY_REPORT, n)
     }
 
     private fun ruleActionPending(

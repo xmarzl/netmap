@@ -7,6 +7,12 @@
     <string name="channel_alerts_desc">An app contacts a country for the first time.</string>
     <string name="channel_new_connections">New connections</string>
     <string name="channel_new_connections_desc">An app connects to a server for the first time.</string>
+    <string name="channel_limit">Limit</string>
+    <string name="channel_limit_desc">Mobile data limit warnings and the weekly report.</string>
+    <string name="notif_mobile_limit_title">Mobile data at %1$d %%</string>
+    <string name="notif_mobile_limit_text">%1$d MB of your %2$d MB monthly limit used.</string>
+    <string name="notif_weekly_report_title">Your week</string>
+    <string name="notif_weekly_report_text">%1$d connections, %2$d new servers, %3$d tracker connections, %4$d MB on mobile data.</string>
     <string name="notif_running_title">NetMap is recording</string>
     <string name="notif_revoked_title">Recording stopped</string>
     <string name="notif_failed_title">Recording failed</string>
