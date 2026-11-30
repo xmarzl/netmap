@@ -51,6 +51,10 @@ class EventRecorder(
     private val alertsEnabled: () -> Boolean = { false },
     private val clock: () -> Long = System::currentTimeMillis,
     private val classifier: PurposeClassifier = PurposeClassifier.EMPTY,
+    /** War das Display an? (PowerManager.isInteractive, vom Dienst gebaut) */
+    private val screenOn: () -> Boolean = { false },
+    /** War die App sichtbar? null = unbekannt (Vordergrund-Abfrage, vom Dienst gebaut). */
+    private val isForeground: (packageName: String) -> Boolean? = { null },
 ) : EngineListener {
 
     private sealed interface Msg
@@ -166,6 +170,8 @@ class EventRecorder(
             lon = g?.lon,
             connectionKind = ConnectionKinds.of(flow.protocol, flow.remotePort),
             purpose = purposeOf(flow.domain),
+            screenOn = screenOn(),
+            appForeground = isForeground(app.packageName),
         )
         pendingFlows += flow
         active[flow.id] = flow
@@ -223,6 +229,8 @@ class EventRecorder(
             lon = g?.lon,
             connectionKind = ConnectionKind.DNS,
             purpose = purposeOf(name),
+            screenOn = screenOn(),
+            appForeground = isForeground(app.packageName),
         )
     }
 

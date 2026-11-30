@@ -8,6 +8,7 @@ import android.net.InetAddresses
 import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
+import android.os.PowerManager
 import android.os.Process
 import androidx.core.app.NotificationManagerCompat
 import kotlinx.coroutines.Dispatchers
@@ -49,6 +50,10 @@ class CaptureVpnService : VpnService() {
 
     private val env: NetMapEnvironment by lazy { netMapEnvironment }
     private val controller: CaptureControllerImpl by lazy { env.capture as CaptureControllerImpl }
+
+    /** Vordergrund-Erkennung, geteilt von Regel-Prüfung und Aufzeichnung. */
+    private val foregroundDetector: ForegroundDetector by lazy { ForegroundDetector(applicationContext) }
+
     private val rulePolicy: RulePolicy by lazy {
         RulePolicy(
             context = applicationContext,
@@ -58,6 +63,7 @@ class CaptureVpnService : VpnService() {
             apps = env.apps,
             geo = env.geo,
             dnsCache = DnsCache(),
+            foreground = foregroundDetector,
         )
     }
 
@@ -175,6 +181,11 @@ class CaptureVpnService : VpnService() {
                 },
                 alertsEnabled = { env.settings.current.newCountryAlerts },
                 classifier = env.purposes,
+                screenOn = {
+                    val pm = getSystemService(PowerManager::class.java)
+                    runCatching { pm?.isInteractive }.getOrDefault(false)
+                },
+                isForeground = { pkg -> foregroundDetector.foregroundOf(pkg, System.currentTimeMillis()) },
             )
             recorder.start(controller.scope)
             rulePolicy.dnsCache = recorder.dnsCache

@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.flowOf
 import org.netmap.core.data.db.AppCountry
 import org.netmap.core.data.db.EventDao
 import org.netmap.core.model.AppStat
+import org.netmap.core.model.BackgroundStat
 import org.netmap.core.model.ConnectionEvent
 import org.netmap.core.model.CountryStat
 import org.netmap.core.model.FlowStatus
@@ -15,6 +16,7 @@ import org.netmap.core.model.PurposeStat
 import org.netmap.core.model.ServerAppStat
 import org.netmap.core.model.ServerKindStat
 import org.netmap.core.model.ServerStat
+import org.netmap.core.model.TimelineBucket
 
 /** Speicher-DAO für Repository-Tests. Die SQL-Abfragen selbst prüft der Instrumented-Test. */
 class FakeEventDao : EventDao {
@@ -34,17 +36,22 @@ class FakeEventDao : EventDao {
 
     override suspend fun closeDanglingFlows() = 0
     override suspend fun byId(id: Long) = events.firstOrNull { it.id == id }
-    override fun pagingSource(since: Long, allApps: Boolean, apps: List<String>, allCountries: Boolean, countries: List<String>, allPurposes: Boolean, purposes: List<String>, allServers: Boolean, servers: List<String>, like: String, scopeApp: String?, scopeCountry: String?, scopeServer: String?, hasArea: Boolean, minLat: Double, maxLat: Double, minLon: Double, maxLon: Double): PagingSource<Int, ConnectionEvent> = error("not used")
-    override suspend fun page(since: Long, allApps: Boolean, apps: List<String>, allCountries: Boolean, countries: List<String>, allPurposes: Boolean, purposes: List<String>, allServers: Boolean, servers: List<String>, like: String, scopeApp: String?, scopeCountry: String?, scopeServer: String?, hasArea: Boolean, minLat: Double, maxLat: Double, minLon: Double, maxLon: Double, limit: Int, offset: Int) = events.drop(offset).take(limit)
-    override fun placeStats(since: Long, allApps: Boolean, apps: List<String>, allCountries: Boolean, countries: List<String>, allPurposes: Boolean, purposes: List<String>, allServers: Boolean, servers: List<String>, like: String, scopeApp: String?, scopeCountry: String?, scopeServer: String?, hasArea: Boolean, minLat: Double, maxLat: Double, minLon: Double, maxLon: Double): Flow<List<PlaceAppStat>> = flowOf(emptyList())
+    override fun pagingSource(since: Long, allApps: Boolean, apps: List<String>, allCountries: Boolean, countries: List<String>, allPurposes: Boolean, purposes: List<String>, allServers: Boolean, servers: List<String>, like: String, scopeApp: String?, scopeCountry: String?, scopeServer: String?, hasArea: Boolean, minLat: Double, maxLat: Double, minLon: Double, maxLon: Double, screenOff: Boolean, backgroundOnly: Boolean): PagingSource<Int, ConnectionEvent> = error("not used")
+    override suspend fun page(since: Long, allApps: Boolean, apps: List<String>, allCountries: Boolean, countries: List<String>, allPurposes: Boolean, purposes: List<String>, allServers: Boolean, servers: List<String>, like: String, scopeApp: String?, scopeCountry: String?, scopeServer: String?, hasArea: Boolean, minLat: Double, maxLat: Double, minLon: Double, maxLon: Double, screenOff: Boolean, backgroundOnly: Boolean, limit: Int, offset: Int) = events.drop(offset).take(limit)
+    override fun placeStats(since: Long, allApps: Boolean, apps: List<String>, allCountries: Boolean, countries: List<String>, allPurposes: Boolean, purposes: List<String>, allServers: Boolean, servers: List<String>, like: String, scopeApp: String?, scopeCountry: String?, scopeServer: String?, hasArea: Boolean, minLat: Double, maxLat: Double, minLon: Double, maxLon: Double, screenOff: Boolean, backgroundOnly: Boolean): Flow<List<PlaceAppStat>> = flowOf(emptyList())
     override fun appPurposeStats(since: Long): Flow<List<AppPurposeStat>> = flowOf(emptyList())
-    override fun serverStats(since: Long, allApps: Boolean, apps: List<String>, allCountries: Boolean, countries: List<String>, allPurposes: Boolean, purposes: List<String>, allServers: Boolean, servers: List<String>, like: String, scopeApp: String?, scopeCountry: String?, scopeServer: String?, hasArea: Boolean, minLat: Double, maxLat: Double, minLon: Double, maxLon: Double): Flow<List<ServerStat>> = flowOf(emptyList())
+    override fun serverStats(since: Long, allApps: Boolean, apps: List<String>, allCountries: Boolean, countries: List<String>, allPurposes: Boolean, purposes: List<String>, allServers: Boolean, servers: List<String>, like: String, scopeApp: String?, scopeCountry: String?, scopeServer: String?, hasArea: Boolean, minLat: Double, maxLat: Double, minLon: Double, maxLon: Double, screenOff: Boolean, backgroundOnly: Boolean): Flow<List<ServerStat>> = flowOf(emptyList())
     override fun appsOfCountry(countryCode: String, since: Long, limit: Int): Flow<List<AppStat>> = flowOf(emptyList())
     override fun serversOfCountry(countryCode: String, since: Long, limit: Int): Flow<List<ServerStat>> = flowOf(emptyList())
     override suspend fun serverDetail(serverKey: String): ServerStat? = null
     override suspend fun serverKinds(serverKey: String): List<ServerKindStat> = emptyList()
     override suspend fun serverApps(serverKey: String): List<ServerAppStat> = emptyList()
     override suspend fun purposesOfApp(packageName: String, since: Long): List<PurposeStat> = emptyList()
+    override fun timeline(since: Long, allApps: Boolean, apps: List<String>, allCountries: Boolean, countries: List<String>, allPurposes: Boolean, purposes: List<String>, allServers: Boolean, servers: List<String>, like: String, scopeApp: String?, scopeCountry: String?, scopeServer: String?, hasArea: Boolean, minLat: Double, maxLat: Double, minLon: Double, maxLon: Double, screenOff: Boolean, backgroundOnly: Boolean, bucketMillis: Long): Flow<List<TimelineBucket>> = flowOf(emptyList())
+    override suspend fun compareApps(since: Long, prevSince: Long, limit: Int): List<EventDao.CompareRowData> = emptyList()
+    override suspend fun compareServers(since: Long, prevSince: Long, limit: Int): List<EventDao.CompareRowData> = emptyList()
+    override suspend fun compareCountries(since: Long, prevSince: Long, limit: Int): List<EventDao.CompareRowData> = emptyList()
+    override fun backgroundStats(since: Long): Flow<List<BackgroundStat>> = flowOf(emptyList())
     override suspend fun namesWithoutPurpose(): List<String> = emptyList()
     override suspend fun updatePurpose(name: String, purpose: String): Int = 0
     override suspend fun updatePurposeOfNameless(purpose: String): Int = 0

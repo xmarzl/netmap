@@ -1,13 +1,9 @@
 package org.netmap.capture.service
 
-import android.app.usage.UsageEvents
-import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
-import android.app.AppOpsManager
-import android.os.Process
 import org.netmap.capture.engine.Flow
 import org.netmap.capture.engine.FlowPolicy
 import org.netmap.capture.record.DnsCache
@@ -42,6 +38,8 @@ class RulePolicy(
     private val geo: GeoResolver,
     /** IP → Domain aus den DNS-Antworten des Recorders (wird bei Sitzungsstart gesetzt). */
     @Volatile var dnsCache: DnsCache,
+    /** Vordergrund-Erkennung, geteilt mit dem EventRecorder. */
+    private val foreground: ForegroundDetector,
 ) : FlowPolicy {
 
     @Volatile private var rules: List<Rule> = emptyList()
@@ -57,11 +55,6 @@ class RulePolicy(
     private val uidCache = object : LinkedHashMap<String, Int>(256, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Int>?) = size > UID_CACHE_MAX
     }
-
-    // Vordergrund: Ergebnis der letzten Abfrage, höchstens eine Abfrage pro Sekunde
-    private val foregroundLock = Any()
-    private var foregroundMap: Map<String, Boolean> = emptyMap()
-    private var foregroundAt = 0L
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -86,7 +79,7 @@ class RulePolicy(
                 countryCode = runCatching { geo.resolve(flow.remoteAddress)?.countryCode }.getOrNull(),
                 domain = domain,
                 netType = netType,
-                foreground = foregroundOf(packageName, now),
+                foreground = foreground.foregroundOf(packageName, now),
                 nowMillis = now,
                 zoneOffsetMillis = TimeZone.getDefault().getOffset(now).toLong(),
             ),
@@ -121,50 +114,7 @@ class RulePolicy(
         }
     }
 
-    /** App im Vordergrund? null = unbekannt (z. B. ohne Berechtigung PACKAGE_USAGE_STATS). */
-    private fun foregroundOf(packageName: String, now: Long): Boolean? {
-        val usm = usageStats() ?: return null
-        synchronized(foregroundLock) {
-            if (now - foregroundAt >= FOREGROUND_QUERY_MS) {
-                foregroundMap = queryForeground(usm, now)
-                foregroundAt = now
-            }
-            return foregroundMap[packageName]
-        }
-    }
-
-    private fun queryForeground(usm: UsageStatsManager, now: Long): Map<String, Boolean> {
-        val map = HashMap<String, Boolean>()
-        val events = runCatching { usm.queryEvents(now - FOREGROUND_WINDOW_MS, now) }.getOrNull() ?: return map
-        val e = UsageEvents.Event()
-        while (events.hasNextEvent()) {
-            events.getNextEvent(e)
-            when (e.eventType) {
-                UsageEvents.Event.ACTIVITY_RESUMED -> map[e.packageName] = true
-                UsageEvents.Event.ACTIVITY_PAUSED -> map[e.packageName] = false
-            }
-        }
-        return map
-    }
-
-    private fun usageStats(): UsageStatsManager? {
-        if (!hasUsageAccess()) return null
-        return context.getSystemService(UsageStatsManager::class.java)
-    }
-
-    private fun hasUsageAccess(): Boolean {
-        val appOps = context.getSystemService(AppOpsManager::class.java) ?: return false
-        val mode = appOps.unsafeCheckOpNoThrow(
-            AppOpsManager.OPSTR_GET_USAGE_STATS,
-            Process.myUid(),
-            context.packageName,
-        )
-        return mode == AppOpsManager.MODE_ALLOWED
-    }
-
     private companion object {
         const val UID_CACHE_MAX = 1024
-        const val FOREGROUND_QUERY_MS = 1000L
-        const val FOREGROUND_WINDOW_MS = 15_000L
     }
 }
