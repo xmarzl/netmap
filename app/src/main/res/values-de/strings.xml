@@ -56,6 +56,8 @@
     <string name="retention_days">%1$d Tage</string>
     <string name="new_country_alerts">Bei neuen Ländern warnen</string>
     <string name="new_country_alerts_desc">Benachrichtigung, wenn eine App erstmals ein Land kontaktiert.</string>
+    <string name="ask_new_connections">Bei neuen Verbindungen fragen</string>
+    <string name="ask_new_connections_desc">Bei jeder neuen Verbindung einer App eine Benachrichtigung zeigen. Kann viele Meldungen auslösen.</string>
     <string name="clear_logs">Alle Logs löschen</string>
     <string name="clear_logs_desc">Entfernt alle aufgezeichneten Einträge von diesem Gerät.</string>
     <string name="clear_logs_confirm">Alle aufgezeichneten Einträge löschen? Das lässt sich nicht rückgängig machen.</string>

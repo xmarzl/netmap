@@ -149,6 +149,7 @@ fun SettingsScreen(env: AppEnvironment, onBack: () -> Unit) {
                 }
             }
             Toggle(R.string.new_country_alerts, R.string.new_country_alerts_desc, s.newCountryAlerts) { v -> change { it.copy(newCountryAlerts = v) } }
+            Toggle(R.string.ask_new_connections, R.string.ask_new_connections_desc, s.askNewConnections) { v -> change { it.copy(askNewConnections = v) } }
             ActionRow(R.string.clear_logs, R.string.clear_logs_desc) { confirmClear = true }
 
             Section(R.string.s_storage)

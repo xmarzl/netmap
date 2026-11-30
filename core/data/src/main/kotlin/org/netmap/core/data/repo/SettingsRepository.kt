@@ -18,6 +18,8 @@ data class Settings(
     /** Aufbewahrung in Tagen, 0 = unbegrenzt. */
     val retentionDays: Int = 30,
     val newCountryAlerts: Boolean = false,
+    /** Bei der ersten Verbindung einer App zu einem Ziel eine Benachrichtigung zeigen. */
+    val askNewConnections: Boolean = false,
     val showLines: Boolean = false,
     val ownLocationFromIp: Boolean = false,
     val dotSizeByBytes: Boolean = false,
@@ -66,6 +68,7 @@ class PrefsSettingsRepository(context: Context) : SettingsRepository {
             excludeLan = prefs.getBoolean(K_EXCLUDE_LAN, d.excludeLan),
             retentionDays = prefs.getInt(K_RETENTION, d.retentionDays),
             newCountryAlerts = prefs.getBoolean(K_ALERTS, d.newCountryAlerts),
+            askNewConnections = prefs.getBoolean(K_ASK_NEW, d.askNewConnections),
             showLines = prefs.getBoolean(K_LINES, d.showLines),
             ownLocationFromIp = prefs.getBoolean(K_OWN_LOC, d.ownLocationFromIp),
             dotSizeByBytes = prefs.getBoolean(K_DOT_BYTES, d.dotSizeByBytes),
@@ -86,6 +89,7 @@ class PrefsSettingsRepository(context: Context) : SettingsRepository {
             putBoolean(K_EXCLUDE_LAN, s.excludeLan)
             putInt(K_RETENTION, s.retentionDays)
             putBoolean(K_ALERTS, s.newCountryAlerts)
+            putBoolean(K_ASK_NEW, s.askNewConnections)
             putBoolean(K_LINES, s.showLines)
             putBoolean(K_OWN_LOC, s.ownLocationFromIp)
             putBoolean(K_DOT_BYTES, s.dotSizeByBytes)
@@ -110,6 +114,7 @@ class PrefsSettingsRepository(context: Context) : SettingsRepository {
         const val K_EXCLUDE_LAN = "exclude_lan"
         const val K_RETENTION = "retention_days"
         const val K_ALERTS = "new_country_alerts"
+        const val K_ASK_NEW = "ask_new_connections"
         const val K_LINES = "show_lines"
         const val K_OWN_LOC = "own_location_ip"
         const val K_DOT_BYTES = "dot_size_bytes"

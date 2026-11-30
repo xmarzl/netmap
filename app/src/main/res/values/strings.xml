@@ -57,6 +57,8 @@
     <string name="retention_days">%1$d days</string>
     <string name="new_country_alerts">Warn about new countries</string>
     <string name="new_country_alerts_desc">Notification when an app contacts a country for the first time.</string>
+    <string name="ask_new_connections">Ask about new connections</string>
+    <string name="ask_new_connections_desc">Show a notification when an app connects to a server for the first time. Can cause many notifications.</string>
     <string name="clear_logs">Delete all logs</string>
     <string name="clear_logs_desc">Removes all recorded entries from this device.</string>
     <string name="clear_logs_confirm">Delete all recorded entries? This cannot be undone.</string>
