@@ -129,6 +129,7 @@ private fun DetailContent(
                             FlowStatus.RESOLVED -> R.string.status_resolved
                             FlowStatus.ACTIVE -> R.string.status_active
                             FlowStatus.CLOSED -> R.string.status_closed
+                            FlowStatus.BLOCKED -> R.string.status_blocked
                         },
                     ),
                 )

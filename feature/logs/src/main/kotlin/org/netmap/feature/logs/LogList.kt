@@ -109,6 +109,16 @@ fun LogRow(e: ConnectionEvent, onOpen: (ConnectionEvent) -> Unit) {
                 ProtocolBadge(e)
                 e.purpose?.takeIf { it != Purpose.OTHER }?.let { PurposeChip(it) }
                 if (e.totalBytes > 0) Text(formatBytes(e.totalBytes), style = MaterialTheme.typography.labelSmall)
+                if (e.status == FlowStatus.BLOCKED) {
+                    Text(
+                        stringResource(R.string.status_blocked),
+                        Modifier
+                            .background(Color(0xFFC62828).copy(alpha = 0.15f), RoundedCornerShape(4.dp))
+                            .padding(horizontal = 4.dp, vertical = 1.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color(0xFFC62828),
+                    )
+                }
                 if (e.status == FlowStatus.ACTIVE) {
                     Box(Modifier.size(8.dp).background(Color(0xFF2E7D32), CircleShape))
                 }
