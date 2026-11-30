@@ -5,6 +5,9 @@
     <string name="map_toggle_lines">Show lines from my location</string>
     <string name="map_size_count">Dot size: number of connections</string>
     <string name="map_size_bytes">Dot size: amount of data</string>
+    <string name="map_color_app">Color: app</string>
+    <string name="map_color_purpose">Color: purpose</string>
+    <string name="map_heatmap">Heatmap</string>
     <string name="dbip_attribution">IP geolocation by DB-IP</string>
     <plurals name="place_apps">
         <item quantity="one">%d app</item>

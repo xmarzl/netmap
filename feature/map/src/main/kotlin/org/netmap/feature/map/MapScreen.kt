@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.Numbers
 import androidx.compose.material.icons.filled.Timeline
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -29,6 +30,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,6 +49,7 @@ import org.netmap.core.model.LogScope
 import org.netmap.core.model.Place
 import org.netmap.core.ui.ActiveFilterBar
 import org.netmap.core.ui.AppDot
+import org.netmap.core.ui.ScreenFilterChips
 import org.netmap.core.ui.countryDisplayName
 import org.netmap.core.ui.countryFlag
 import org.netmap.core.ui.formatBytes
@@ -73,6 +76,9 @@ fun MapScreen(
     val options by vm.options.collectAsStateWithLifecycle()
     val filter by vm.filter.collectAsStateWithLifecycle()
     var selected by remember { mutableStateOf<List<Place>?>(null) }
+    // Anzeige-Modus der Karte (lokal, kein App-Setting): Heatmap und Farbe App | Zweck.
+    var heatmap by rememberSaveable { mutableStateOf(false) }
+    var colorByPurpose by rememberSaveable { mutableStateOf(false) }
     val ctx = LocalContext.current
     val density = LocalDensity.current.density
     val dark = isSystemInDarkTheme()
@@ -128,6 +134,8 @@ fun MapScreen(
             update = { map ->
                 overlay.sizeByBytes = options.sizeByBytes
                 overlay.showLines = options.showLines
+                overlay.heatmap = heatmap
+                overlay.colorByPurpose = colorByPurpose
                 overlay.origin = if (options.originLat != null && options.originLon != null) {
                     GeoPoint(options.originLat!!, options.originLon!!)
                 } else null
@@ -136,7 +144,30 @@ fun MapScreen(
             },
         )
 
-        ActiveFilterBar(filter, vm::resetFilter, Modifier.align(Alignment.TopStart).padding(top = 8.dp))
+        Column(Modifier.align(Alignment.TopStart).padding(top = 8.dp)) {
+            ActiveFilterBar(filter, vm::resetFilter)
+            ScreenFilterChips(filter, vm::setScreenOff, vm::setBackgroundOnly, Modifier.padding(start = 8.dp, top = 4.dp))
+            Row(
+                Modifier.padding(start = 8.dp, top = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                FilterChip(
+                    selected = !colorByPurpose,
+                    onClick = { colorByPurpose = false },
+                    label = { Text(stringResource(R.string.map_color_app)) },
+                )
+                FilterChip(
+                    selected = colorByPurpose,
+                    onClick = { colorByPurpose = true },
+                    label = { Text(stringResource(R.string.map_color_purpose)) },
+                )
+                FilterChip(
+                    selected = heatmap,
+                    onClick = { heatmap = !heatmap },
+                    label = { Text(stringResource(R.string.map_heatmap)) },
+                )
+            }
+        }
 
         if (places.isEmpty()) {
             Card(Modifier.align(Alignment.Center).padding(32.dp)) {

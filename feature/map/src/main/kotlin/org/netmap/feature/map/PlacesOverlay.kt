@@ -5,9 +5,13 @@ import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Point
+import android.graphics.RadialGradient
+import android.graphics.Matrix
+import android.graphics.Shader
 import android.graphics.Typeface
 import android.view.MotionEvent
 import org.netmap.core.model.Place
+import org.netmap.core.model.Purpose
 import org.netmap.core.ui.appColor
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
@@ -61,6 +65,12 @@ class PlacesOverlay(
     var showLines = false
     var origin: GeoPoint? = null
 
+    /** Heatmap statt Punkte: weiche Kreise, Punkte und Beschriftung ausgeblendet. */
+    var heatmap = false
+
+    /** Farbe nach Zweck ([Purpose]) statt nach App. */
+    var colorByPurpose = false
+
     private val lastSeen = HashMap<Long, Long>()
     private val pulseStart = HashMap<Long, Long>()
 
@@ -84,6 +94,12 @@ class PlacesOverlay(
         strokeCap = Paint.Cap.ROUND
     }
     private val originPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF1E88E5.toInt() }
+
+    /** Heatmap-Kreis: halbtransparentes Rot/Gelb mit weichem RadialGradient (Shader je Radius wiederverwendet). */
+    private val heat = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private val heatShaders = HashMap<Int, RadialGradient>()
+    private val heatMatrix = Matrix()
+    private val hsv = FloatArray(3)
     private val path = Path()
     private val pt = Point()
     private val pt2 = Point()
@@ -174,7 +190,7 @@ class PlacesOverlay(
                 path.reset()
                 path.moveTo(pt.x.toFloat(), pt.y.toFloat())
                 path.quadTo(mx, my, pt2.x.toFloat(), pt2.y.toFloat())
-                line.color = (appColor(cl.lead.topPackage) and 0x00FFFFFF) or 0x99000000.toInt()
+                line.color = (colorOf(cl.lead) and 0x00FFFFFF) or 0x99000000.toInt()
                 c.drawPath(path, line)
             }
             c.drawCircle(pt.x.toFloat(), pt.y.toFloat(), 5f * density, originPaint)
@@ -187,6 +203,25 @@ class PlacesOverlay(
             while (it.hasNext()) if (now - it.next().value >= PULSE_MS) it.remove()
         }
 
+        // 5) Heatmap: weiche Kreise je Cluster (Radius nach Anzahl, Farbe Gelb→Rot), ohne Punkte und Labels.
+        if (heatmap && visibleClusters.isNotEmpty()) {
+            var maxC = 1
+            for (cl in visibleClusters) if (cl.count > maxC) maxC = cl.count
+            for (cl in visibleClusters) {
+                tmpGeo.latitude = cl.lat
+                tmpGeo.longitude = cl.lon
+                proj.toPixels(tmpGeo, pt)
+                val r = cl.radiusPx * 2.5f * density + 12f * density
+                hsv[0] = 60f * (1f - cl.count.toFloat() / maxC)
+                hsv[1] = 0.9f
+                hsv[2] = 1f
+                heat.color = android.graphics.Color.HSVToColor(90, hsv)
+                setHeatShader(r, pt.x.toFloat(), pt.y.toFloat())
+                c.drawCircle(pt.x.toFloat(), pt.y.toFloat(), r, heat)
+            }
+            return
+        }
+
         var pulses = 0
         val labelMin = 9f * density
         // Zwei Durchgänge: kleine zuerst, große (mit Label) zuletzt – große Punkte oben.
@@ -197,7 +232,7 @@ class PlacesOverlay(
                 proj.toPixels(tmpGeo, pt)
                 val r = cl.radiusPx * density
                 if ((pass == 0) != (r < labelMin)) continue
-                val color = appColor(cl.lead.topPackage)
+                val color = colorOf(cl.lead)
                 val start = cl.pulseStart
                 if (pulses < MAX_PULSES && start > 0) {
                     val t = (now - start) / PULSE_MS.toFloat()
@@ -242,6 +277,21 @@ class PlacesOverlay(
         return true
     }
 
+    /** Punktfarbe: Zweck (fest) oder App (stabile Hash-Farbe). */
+    private fun colorOf(lead: Place): Int =
+        if (colorByPurpose && lead.topPurpose != null) purposeArgb(lead.topPurpose!!) else appColor(lead.topPackage)
+
+    /** Setzt den weichen Gradient-Shader am Heat-Paint; Shader je Radius-Päckchen wiederverwendet. */
+    private fun setHeatShader(r: Float, x: Float, y: Float) {
+        val key = (r.toInt() / 4) * 4
+        val g = heatShaders.getOrPut(key) {
+            RadialGradient(0f, 0f, key.toFloat(), 0x5AF4511E.toInt(), 0x00F4511E.toInt(), Shader.TileMode.CLAMP)
+        }
+        heatMatrix.setTranslate(x, y)
+        g.setLocalMatrix(heatMatrix)
+        heat.shader = g
+    }
+
     /** Stößt einen (gedrosselten) Neubau mit geänderter Zellgröße an. */
     private fun adapt(zoom: Int, cellPx: Double, now: Long) {
         if (now - lastAdaptAt < REBUILD_MS) return
@@ -281,6 +331,17 @@ class PlacesOverlay(
 
     private companion object {
         const val ZOOM_IN_BELOW = 6.0
+
+        /** Zweck-Farben als ARGB (deckungsgleich mit purposeColor in core/ui). */
+        fun purposeArgb(p: Purpose): Int = when (p) {
+            Purpose.ADVERTISING -> 0xFFD32F2F.toInt()
+            Purpose.TRACKER -> 0xFFC2185B.toInt()
+            Purpose.ANALYTICS -> 0xFFF57C00.toInt()
+            Purpose.UPDATE -> 0xFF388E3C.toInt()
+            Purpose.CLOUD -> 0xFF1976D2.toInt()
+            Purpose.OTHER -> 0xFF757575.toInt()
+        }
+
         const val PULSE_MS = 1500L
         const val PULSE_WINDOW_MS = 10_000L
         const val MAX_PULSES = 30

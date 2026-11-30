@@ -69,6 +69,8 @@ class MapViewModel(
     var zoom = 2.5
 
     fun resetFilter() = filters.reset()
+    fun setScreenOff(on: Boolean) = filters.setScreenOff(on)
+    fun setBackgroundOnly(on: Boolean) = filters.setBackgroundOnly(on)
     fun toggleSizeMode() = settings.update { it.copy(dotSizeByBytes = !it.dotSizeByBytes) }
     fun toggleLines() = settings.update { it.copy(showLines = !it.showLines) }
 }
