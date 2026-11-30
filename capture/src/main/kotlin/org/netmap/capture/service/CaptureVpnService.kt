@@ -19,6 +19,7 @@ import org.netmap.capture.R
 import org.netmap.capture.engine.EngineConfig
 import org.netmap.capture.engine.TunEngine
 import org.netmap.capture.record.CountryAlert
+import org.netmap.capture.record.DnsCache
 import org.netmap.capture.record.EventRecorder
 import org.netmap.core.data.NetMapEnvironment
 import org.netmap.core.data.netMapEnvironment
@@ -47,6 +48,18 @@ class CaptureVpnService : VpnService() {
 
     private val env: NetMapEnvironment by lazy { netMapEnvironment }
     private val controller: CaptureControllerImpl by lazy { env.capture as CaptureControllerImpl }
+    private val rulePolicy: RulePolicy by lazy {
+        RulePolicy(
+            context = applicationContext,
+            rulesSource = env.rules.rules,
+            listModeSource = env.settings.settings,
+            uids = ConnectivityUidResolver(getSystemService(ConnectivityManager::class.java)),
+            apps = env.apps,
+            geo = env.geo,
+            dnsCache = DnsCache(),
+        )
+    }
+
 
     @Volatile
     private var session: Session? = null
@@ -160,12 +173,14 @@ class CaptureVpnService : VpnService() {
                 classifier = env.purposes,
             )
             recorder.start(controller.scope)
+            rulePolicy.dnsCache = recorder.dnsCache
             val engine = TunEngine(
                 io = TunPacketIo(pfd),
                 protector = VpnSocketProtector(this),
                 listener = recorder,
                 config = config,
                 icmp = if (mode == CaptureMode.FULL) PingForwarder() else null,
+                policy = rulePolicy,
             )
             engine.start()
             val s = Session(pfd, engine, recorder, mode, System.currentTimeMillis())
