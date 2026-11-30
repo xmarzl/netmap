@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import org.netmap.core.model.CaptureMode
+import org.netmap.core.model.ListMode
 
 data class Settings(
     val captureMode: CaptureMode = CaptureMode.DNS,
@@ -21,6 +22,8 @@ data class Settings(
     val ownLocationFromIp: Boolean = false,
     val dotSizeByBytes: Boolean = false,
     val startOnBoot: Boolean = false,
+    /** Grundmodus des Regelwerks: BLOCKLIST = Standard erlauben, ALLOWLIST = Standard sperren. */
+    val listMode: ListMode = ListMode.BLOCKLIST,
     val geoAutoUpdate: Boolean = false,
     val onboardingDone: Boolean = false,
     /** Nutzer will, dass die Erfassung läuft (für Neustart nach Speicherbereinigung/Boot). */
@@ -67,6 +70,7 @@ class PrefsSettingsRepository(context: Context) : SettingsRepository {
             ownLocationFromIp = prefs.getBoolean(K_OWN_LOC, d.ownLocationFromIp),
             dotSizeByBytes = prefs.getBoolean(K_DOT_BYTES, d.dotSizeByBytes),
             startOnBoot = prefs.getBoolean(K_BOOT, d.startOnBoot),
+            listMode = runCatching { ListMode.valueOf(prefs.getString(K_LIST_MODE, null) ?: "") }.getOrDefault(d.listMode),
             geoAutoUpdate = prefs.getBoolean(K_GEO_UPDATE, d.geoAutoUpdate),
             onboardingDone = prefs.getBoolean(K_ONBOARDING, d.onboardingDone),
             captureWanted = prefs.getBoolean(K_WANTED, d.captureWanted),
@@ -86,6 +90,7 @@ class PrefsSettingsRepository(context: Context) : SettingsRepository {
             putBoolean(K_OWN_LOC, s.ownLocationFromIp)
             putBoolean(K_DOT_BYTES, s.dotSizeByBytes)
             putBoolean(K_BOOT, s.startOnBoot)
+            putString(K_LIST_MODE, s.listMode.name)
             putBoolean(K_GEO_UPDATE, s.geoAutoUpdate)
             putBoolean(K_ONBOARDING, s.onboardingDone)
             putBoolean(K_WANTED, s.captureWanted)
@@ -109,6 +114,7 @@ class PrefsSettingsRepository(context: Context) : SettingsRepository {
         const val K_OWN_LOC = "own_location_ip"
         const val K_DOT_BYTES = "dot_size_bytes"
         const val K_BOOT = "start_on_boot"
+        const val K_LIST_MODE = "list_mode"
         const val K_GEO_UPDATE = "geo_auto_update"
         const val K_ONBOARDING = "onboarding_done"
         const val K_WANTED = "capture_wanted"
