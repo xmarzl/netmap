@@ -9,7 +9,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
@@ -45,7 +44,7 @@ class TimelineViewModel(
     }
 
     val timeline: StateFlow<List<TimelineBucket>> =
-        combine(periodState.flow, filters.filter, ticker) { p, f, now -> Triple(p, f.copy(range = p.range), now) }
+        combine(periodState, filters.filter, ticker) { p, f, now -> Triple(p, f.copy(range = p.range), now) }
             .flatMapLatest { (p, f, now) -> events.timeline(f, now, p.bucketMillis) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 

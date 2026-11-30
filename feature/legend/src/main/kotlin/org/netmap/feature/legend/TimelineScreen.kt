@@ -38,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -112,11 +113,12 @@ private fun BarChart(buckets: List<TimelineBucket>, period: TimelinePeriod, sele
                 .height(180.dp)
                 .pointerInput(buckets, period) {
                     // Einfacher Treffer: Säulenbreite = Breite / Anzahl, Zeitachse läuft aufsteigend.
-                    androidx.compose.foundation.gestures.detectTapGestures { pos ->
-                        val w = size.width.toFloat()
-                        val barW = if (buckets.isEmpty()) w else w / buckets.size
-                        val i = (pos.x / barW).toInt().coerceIn(0, buckets.size - 1)
-                        if (buckets.isNotEmpty()) onTap(buckets[i])
+                    detectTapGestures { pos ->
+                        if (buckets.isNotEmpty()) {
+                            val barW = size.width.toFloat() / buckets.size
+                            val i = (pos.x / barW).toInt().coerceIn(0, buckets.size - 1)
+                            onTap(buckets[i])
+                        }
                     }
                 },
         ) {
