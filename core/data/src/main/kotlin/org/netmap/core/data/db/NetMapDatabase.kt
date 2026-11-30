@@ -8,6 +8,7 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import org.netmap.core.model.ConnectionEvent
+import org.netmap.core.model.Rule
 
 /** Welche Länder eine App schon kontaktiert hat (für die Warnung „neues Land“). */
 @Entity(tableName = "app_countries", primaryKeys = ["packageName", "countryCode"])
@@ -17,11 +18,29 @@ data class AppCountry(
     val firstSeen: Long,
 )
 
-@Database(entities = [ConnectionEvent::class, AppCountry::class], version = 2, exportSchema = true)
+@Database(entities = [ConnectionEvent::class, AppCountry::class, Rule::class], version = 3, exportSchema = true)
 abstract class NetMapDatabase : RoomDatabase() {
     abstract fun events(): EventDao
 
+    abstract fun rules(): RuleDao
+
     companion object {
+        /**
+         * Version 2 → 3: neue Tabelle `rules` für Sperr-Regeln, Nutzerdaten bleiben erhalten.
+         */
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """CREATE TABLE IF NOT EXISTS `rules` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                       `kind` TEXT NOT NULL, `target` TEXT NOT NULL, `action` TEXT NOT NULL,
+                       `netType` TEXT NOT NULL, `foregroundOnly` INTEGER NOT NULL,
+                       `scheduleStartMin` INTEGER, `scheduleEndMin` INTEGER, `daysMask` INTEGER NOT NULL,
+                       `enabled` INTEGER NOT NULL, `expiresAt` INTEGER, `createdAt` INTEGER NOT NULL,
+                       `note` TEXT)""",
+                )
+            }
+        }
+
         /**
          * Version 1 → 2: neue Spalten alpn, httpRequestLine, connectionKind, purpose (alle nullable).
          * Nutzerdaten bleiben erhalten, kein fallbackToDestructiveMigration.
@@ -55,7 +74,7 @@ abstract class NetMapDatabase : RoomDatabase() {
 
         fun create(context: Context): NetMapDatabase =
             Room.databaseBuilder(context.applicationContext, NetMapDatabase::class.java, "netmap.db")
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .build()
 
         fun inMemory(context: Context): NetMapDatabase =
