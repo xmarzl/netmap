@@ -1,5 +1,6 @@
 package org.netmap.ui
 
+import org.netmap.R
 import android.app.AppOpsManager
 import android.content.Context
 import android.content.Intent

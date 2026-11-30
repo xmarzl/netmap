@@ -136,7 +136,6 @@
         <item quantity="other">%d connections today</item>
     </plurals>
     <string name="widget_description">Start/stop, connections today and top 3 countries</string>
-</resources>
     <string name="rules_section_apps">Apps</string>
     <string name="rules_section_rules">Rules</string>
     <string name="rules_search_apps">Search app</string>

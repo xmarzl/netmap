@@ -129,7 +129,7 @@ fun NetMapRoot(env: AppEnvironment, onStartCapture: () -> Unit, onStopCapture: (
     val blockedTargets = remember(rules) {
         val now = System.currentTimeMillis()
         rules
-            .filter { it.enabled && it.action == RuleAction.BLOCK && (it.expiresAt == null || it.expiresAt > now) }
+            .filter { it.enabled && it.action == RuleAction.BLOCK && (it.expiresAt.let { e -> e == null || e > now }) }
             .mapTo(HashSet()) { it.target }
     }
     val toggleBlock: (RuleKind, String) -> Unit = { kind, target ->
