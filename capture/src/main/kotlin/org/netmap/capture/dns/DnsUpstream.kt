@@ -7,10 +7,10 @@ import java.io.DataOutputStream
 import java.io.IOException
 import java.net.DatagramPacket
 import java.net.DatagramSocket
-import java.net.HttpsURLConnection
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
+import javax.net.ssl.HttpsURLConnection
 import javax.net.ssl.SSLSocket
 import javax.net.ssl.SSLSocketFactory
 
@@ -111,7 +111,7 @@ class DotDnsUpstream(
         raw.tcpNoDelay = true
         raw.connect(InetSocketAddress(addr, DnsUpstream.DOT_PORT), DnsUpstream.TIMEOUT_MS)
         raw.soTimeout = DnsUpstream.TIMEOUT_MS
-        val s = SSLSocketFactory.getDefault().createSocket(raw, host, DnsUpstream.DOT_PORT, true) as SSLSocket
+        val s = (SSLSocketFactory.getDefault() as SSLSocketFactory).createSocket(raw, host, DnsUpstream.DOT_PORT, true) as SSLSocket
         s.startHandshake()
         // Hostnamenprüfung aktiv lassen: passt der Name nicht zum Zertifikat, ist das kein unser Server
         if (!HttpsURLConnection.getDefaultHostnameVerifier().verify(host, s.session)) {

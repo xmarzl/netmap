@@ -21,7 +21,9 @@ import java.util.concurrent.TimeUnit
 class PcapWriter(dir: File) : PacketTap {
     private val fileA = File(dir, FILE_A)
     private val fileB = File(dir, FILE_B)
-    private val queue = ArrayBlockingQueue<ByteArray>(QUEUE_SIZE)
+    private class Rec(val data: ByteArray, val orig: Int, val at: Long)
+
+    private val queue = ArrayBlockingQueue<Rec>(QUEUE_SIZE)
     @Volatile private var running = true
     private var thread: Thread? = null
     private var useA = true
@@ -43,7 +45,7 @@ class PcapWriter(dir: File) : PacketTap {
         val keep = minOf(len, SNAP_LEN)
         val copy = ByteArray(keep)
         System.arraycopy(data, off, copy, 0, keep)
-        queue.offer(copy) // voll → Paket verwerfen
+        queue.offer(Rec(copy, len, System.currentTimeMillis())) // voll → Paket verwerfen
     }
 
     /** Beendet den Schreib-Thread und schließt die offene Datei. Blockiert höchstens ~1 s. */
@@ -70,14 +72,15 @@ class PcapWriter(dir: File) : PacketTap {
                     out = openNextFile()
                     written = 0
                 }
-                val now = System.currentTimeMillis()
-                out ?: break
-                out.writeInt((now / 1000).toInt())
-                out.writeInt(((now % 1000) * 1000).toInt())
-                out.writeInt(pkt.size) // incl_len
-                out.writeInt(pkt.size) // orig_len (hier immer gleich, Abschneiden passiert beim Kopieren)
-                out.write(pkt)
-                written += 16 + pkt.size
+                val now = pkt.at
+                val o = out ?: break
+                o.writeInt((now / 1000).toInt())
+                o.writeInt(((now % 1000) * 1000).toInt())
+                o.writeInt(pkt.data.size) // incl_len
+                o.writeInt(pkt.orig) // orig_len: Länge vor dem Kürzen
+                o.write(pkt.data)
+                written += 16 + pkt.data.size
+                if (queue.isEmpty()) o.flush() // Datei ist beim Teilen lesbar
             }
         } catch (e: IOException) {
             // Schreibfehler (Speicher voll): restliche Pakete verwerfen
@@ -97,8 +100,8 @@ class PcapWriter(dir: File) : PacketTap {
     }
 
     /** Globaler Header; alle Zahlen big-endian, die Datei ist dadurch konsistent lesbar. */
-    private fun writeGlobalHeader() {
-        writeInt(0xa1b2c3d4) // Magic
+    private fun DataOutputStream.writeGlobalHeader() {
+        writeInt(0xa1b2c3d4L.toInt()) // Magic
         writeShort(2) // Hauptversion
         writeShort(4) // Nebenversion
         writeInt(0) // thiszone

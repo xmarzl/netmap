@@ -49,17 +49,21 @@ class NetMapTileService : TileService() {
             // Ohne Zustimmung: App öffnen, der Nutzer bestätigt dort
             applicationContext.packageManager.getLaunchIntentForPackage(packageName)?.let {
                 it.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                startActivityAndCollapse(
-                    android.app.PendingIntent.getActivity(
-                        this, 0, it,
-                        android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT,
-                    ).intent,
+                val pi = android.app.PendingIntent.getActivity(
+                    this, 0, it,
+                    android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT,
                 )
+                if (android.os.Build.VERSION.SDK_INT >= 34) {
+                    startActivityAndCollapse(pi)
+                } else {
+                    @Suppress("DEPRECATION")
+                    startActivityAndCollapse(it)
+                }
             }
         }
     }
 
-    private fun refresh() {
+    private suspend fun refresh() {
         val tile = qsTile ?: return
         val running = env.capture.state.value.isRunning
         val count = runCatching { env.events.todaySummary(dayStart()).count }.getOrDefault(0)
