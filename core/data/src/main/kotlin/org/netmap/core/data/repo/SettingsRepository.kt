@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import org.netmap.core.model.CaptureMode
+import org.netmap.core.model.DnsMode
 import org.netmap.core.model.ListMode
 
 data class Settings(
@@ -44,9 +45,16 @@ data class Settings(
     val mobileLimit80Month: Int = -1,
     /** Monat (Monate seit 1970), in dem zuletzt die 100-%-Warnung kam. */
     val mobileLimit100Month: Int = -1,
+    /** Optionale Paketmitschnitte (PCAP) aufzeichnen. */
+    val pcapCapture: Boolean = false,
+    /** DNS-Weiterleitung: klassisch UDP oder verschlüsselt über TLS (DoT). */
+    val dnsMode: DnsMode = DnsMode.UDP,
+    /** Hostname des DoT-Servers (braucht den Namen für das Zertifikat). */
+    val dotHost: String = DEFAULT_DOT_HOST,
 ) {
     companion object {
         const val DEFAULT_UPSTREAM_DNS = "9.9.9.9"
+        const val DEFAULT_DOT_HOST = "dns.quad9.net"
         val RETENTION_CHOICES = listOf(1, 7, 30, 90, 365, 0)
     }
 }
@@ -97,6 +105,9 @@ class PrefsSettingsRepository(context: Context) : SettingsRepository {
             lastWeeklyReportAt = prefs.getLong(K_LAST_WEEKLY_REPORT, d.lastWeeklyReportAt),
             mobileLimit80Month = prefs.getInt(K_MOBILE_LIMIT_80_MONTH, d.mobileLimit80Month),
             mobileLimit100Month = prefs.getInt(K_MOBILE_LIMIT_100_MONTH, d.mobileLimit100Month),
+            pcapCapture = prefs.getBoolean(K_PCAP, d.pcapCapture),
+            dnsMode = runCatching { DnsMode.valueOf(prefs.getString(K_DNS_MODE, null) ?: "") }.getOrDefault(d.dnsMode),
+            dotHost = prefs.getString(K_DOT_HOST, null) ?: d.dotHost,
         )
     }
 
@@ -122,6 +133,9 @@ class PrefsSettingsRepository(context: Context) : SettingsRepository {
             putLong(K_LAST_WEEKLY_REPORT, s.lastWeeklyReportAt)
             putInt(K_MOBILE_LIMIT_80_MONTH, s.mobileLimit80Month)
             putInt(K_MOBILE_LIMIT_100_MONTH, s.mobileLimit100Month)
+            putBoolean(K_PCAP, s.pcapCapture)
+            putString(K_DNS_MODE, s.dnsMode.name)
+            putString(K_DOT_HOST, s.dotHost)
             if (s.ownLat != null && s.ownLon != null) {
                 putFloat(K_OWN_LAT, s.ownLat.toFloat())
                 putFloat(K_OWN_LON, s.ownLon.toFloat())
@@ -155,5 +169,8 @@ class PrefsSettingsRepository(context: Context) : SettingsRepository {
         const val K_LAST_WEEKLY_REPORT = "last_weekly_report_at"
         const val K_MOBILE_LIMIT_80_MONTH = "mobile_limit_80_month"
         const val K_MOBILE_LIMIT_100_MONTH = "mobile_limit_100_month"
+        const val K_PCAP = "pcap_capture"
+        const val K_DNS_MODE = "dns_mode"
+        const val K_DOT_HOST = "dot_host"
     }
 }

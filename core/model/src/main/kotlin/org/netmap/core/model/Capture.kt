@@ -3,6 +3,9 @@ package org.netmap.core.model
 /** DNS = Phase 1 (nur DNS läuft durchs VPN), FULL = Phase 2 (aller Verkehr, Userspace-Stack). */
 enum class CaptureMode { DNS, FULL }
 
+/** Weg für DNS-Anfragen an den virtuellen DNS-Server: klassisch UDP oder verschlüsselt über TLS. */
+enum class DnsMode { UDP, DOT }
+
 sealed interface CaptureState {
     data object Stopped : CaptureState
     data object Starting : CaptureState
