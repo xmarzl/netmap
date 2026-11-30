@@ -15,8 +15,8 @@ data class Settings(
     val upstreamDns: String = DEFAULT_UPSTREAM_DNS,
     /** Lokale Netze (LAN, Multicast) nicht durchs VPN leiten (nur Modus FULL). */
     val excludeLan: Boolean = true,
-    /** Aufbewahrung in Tagen, 0 = unbegrenzt. */
-    val retentionDays: Int = 30,
+    /** Aufbewahrung in Tagen, 0 = unbegrenzt (Standard für neue Installationen). */
+    val retentionDays: Int = 0,
     val newCountryAlerts: Boolean = false,
     /** Bei der ersten Verbindung einer App zu einem Ziel eine Benachrichtigung zeigen. */
     val askNewConnections: Boolean = false,
@@ -32,6 +32,14 @@ data class Settings(
     val captureWanted: Boolean = false,
     val ownLat: Double? = null,
     val ownLon: Double? = null,
+    /** Mobilfunk-Limit in MB pro Monat, 0 = kein Limit. */
+    val mobileLimitMb: Int = 0,
+    /** Warnung bei Erreichen von 80 % und 100 % des Mobilfunk-Limits. */
+    val mobileLimitWarning: Boolean = false,
+    /** Wöchentlicher Bericht als Benachrichtigung (Montag ab 9 Uhr). */
+    val weeklyReport: Boolean = false,
+    /** Zeitpunkt der letzten Wochenbericht-Meldung in ms seit 1970. */
+    val lastWeeklyReportAt: Long = 0,
 ) {
     companion object {
         const val DEFAULT_UPSTREAM_DNS = "9.9.9.9"
@@ -79,6 +87,10 @@ class PrefsSettingsRepository(context: Context) : SettingsRepository {
             captureWanted = prefs.getBoolean(K_WANTED, d.captureWanted),
             ownLat = if (prefs.contains(K_OWN_LAT)) prefs.getFloat(K_OWN_LAT, 0f).toDouble() else null,
             ownLon = if (prefs.contains(K_OWN_LON)) prefs.getFloat(K_OWN_LON, 0f).toDouble() else null,
+            mobileLimitMb = prefs.getInt(K_MOBILE_LIMIT_MB, d.mobileLimitMb),
+            mobileLimitWarning = prefs.getBoolean(K_MOBILE_LIMIT_WARNING, d.mobileLimitWarning),
+            weeklyReport = prefs.getBoolean(K_WEEKLY_REPORT, d.weeklyReport),
+            lastWeeklyReportAt = prefs.getLong(K_LAST_WEEKLY_REPORT, d.lastWeeklyReportAt),
         )
     }
 
@@ -98,6 +110,10 @@ class PrefsSettingsRepository(context: Context) : SettingsRepository {
             putBoolean(K_GEO_UPDATE, s.geoAutoUpdate)
             putBoolean(K_ONBOARDING, s.onboardingDone)
             putBoolean(K_WANTED, s.captureWanted)
+            putInt(K_MOBILE_LIMIT_MB, s.mobileLimitMb)
+            putBoolean(K_MOBILE_LIMIT_WARNING, s.mobileLimitWarning)
+            putBoolean(K_WEEKLY_REPORT, s.weeklyReport)
+            putLong(K_LAST_WEEKLY_REPORT, s.lastWeeklyReportAt)
             if (s.ownLat != null && s.ownLon != null) {
                 putFloat(K_OWN_LAT, s.ownLat.toFloat())
                 putFloat(K_OWN_LON, s.ownLon.toFloat())
@@ -125,5 +141,9 @@ class PrefsSettingsRepository(context: Context) : SettingsRepository {
         const val K_WANTED = "capture_wanted"
         const val K_OWN_LAT = "own_lat"
         const val K_OWN_LON = "own_lon"
+        const val K_MOBILE_LIMIT_MB = "mobile_limit_mb"
+        const val K_MOBILE_LIMIT_WARNING = "mobile_limit_warning"
+        const val K_WEEKLY_REPORT = "weekly_report"
+        const val K_LAST_WEEKLY_REPORT = "last_weekly_report_at"
     }
 }
