@@ -18,14 +18,19 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.netmap.capture.R
+import org.netmap.capture.dns.DotDnsUpstream
+import org.netmap.capture.dns.DnsUpstream
+import org.netmap.capture.dns.UdpDnsUpstream
 import org.netmap.capture.engine.EngineConfig
 import org.netmap.capture.engine.TunEngine
 import org.netmap.capture.record.CountryAlert
 import org.netmap.capture.record.DnsCache
 import org.netmap.capture.record.EventRecorder
+import org.netmap.capture.record.PcapWriter
 import org.netmap.core.data.NetMapEnvironment
 import org.netmap.core.data.netMapEnvironment
 import org.netmap.core.model.CaptureMode
+import org.netmap.core.model.DnsMode
 import org.netmap.core.model.CaptureState
 import org.netmap.core.model.CaptureStats
 import java.net.Inet6Address
@@ -46,6 +51,9 @@ class CaptureVpnService : VpnService() {
         val recorder: EventRecorder,
         val mode: CaptureMode,
         val startedAt: Long,
+        /** Nur wenn der PCAP-Schalter an ist; wird beim Abbau geschlossen. */
+        val pcap: PcapWriter?,
+        val dnsUpstream: DnsUpstream?,
     )
 
     private val env: NetMapEnvironment by lazy { netMapEnvironment }
@@ -194,6 +202,16 @@ class CaptureVpnService : VpnService() {
             )
             recorder.start(controller.scope)
             rulePolicy.dnsCache = recorder.dnsCache
+            // PCAP-Mitschnitt: eigener Schreiber mit Warteschlange, nie im Engine-Thread
+            val pcap = if (settings.pcapCapture) PcapWriter(java.io.File(filesDir, "pcap")) else null
+            // DNS-Weiterleitung: klassisch UDP oder verschlüsselt (DoT)
+            val dnsUp: DnsUpstream = when (settings.dnsMode) {
+                DnsMode.UDP -> UdpDnsUpstream(upstream, VpnSocketProtector(this))
+                DnsMode.DOT -> DotDnsUpstream(settings.dotHost.trim(), VpnSocketProtector(this)).also {
+                    // Hostnamen beim Start des Dienstes einmal auflösen (der Socket läuft durch den Schutz)
+                    it.resolveHost()
+                }
+            }
             val engine = TunEngine(
                 io = TunPacketIo(pfd),
                 protector = VpnSocketProtector(this),
@@ -201,9 +219,11 @@ class CaptureVpnService : VpnService() {
                 config = config,
                 icmp = if (mode == CaptureMode.FULL) PingForwarder() else null,
                 policy = rulePolicy,
+                dnsUpstream = dnsUp,
+                packetTap = pcap,
             )
             engine.start()
-            val s = Session(pfd, engine, recorder, mode, System.currentTimeMillis())
+            val s = Session(pfd, engine, recorder, mode, System.currentTimeMillis(), pcap, dnsUp)
             session = s
             controller.mutableState.value = CaptureState.Running(mode, s.startedAt)
             env.settings.update { it.copy(captureWanted = true) }
@@ -244,6 +264,8 @@ class CaptureVpnService : VpnService() {
             stopping = controller.scope.launch(Dispatchers.IO) {
                 s.engine.stop()
                 s.recorder.stopAndFlush()
+                runCatching { s.pcap?.stop() }
+                runCatching { s.dnsUpstream?.close() }
                 runCatching { s.pfd.close() }
             }
         }

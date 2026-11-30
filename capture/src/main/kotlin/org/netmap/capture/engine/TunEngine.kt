@@ -1,5 +1,6 @@
 package org.netmap.capture.engine
 
+import org.netmap.capture.dns.DnsUpstream
 import org.netmap.capture.packet.Bytes
 import org.netmap.capture.packet.IpPacket
 import org.netmap.capture.packet.PacketWriter
@@ -35,6 +36,10 @@ class TunEngine(
     private val config: EngineConfig,
     private val icmp: IcmpForwarder? = null,
     internal val policy: FlowPolicy = FlowPolicy { true },
+    /** Nur für virtuelle DNS-Anfragen, statt des eingebauten UDP-Wegs (UdpDnsUpstream/DotDnsUpstream). */
+    private val dnsUpstream: DnsUpstream? = null,
+    /** Optionaler Paketmitschnitt (PCAP), nur aktiv, wenn ein Schreiber übergeben wird. */
+    private val packetTap: PacketTap? = null,
 ) {
     val stats = EngineStats()
 
@@ -58,6 +63,13 @@ class TunEngine(
     private val rx = ByteArray(RX_SIZE)
     private val rxBuf: ByteBuffer = ByteBuffer.wrap(rx)
     private val udpSessions = HashMap<FlowKey, UdpSession>()
+    /** Flüsse, deren DNS-Anfragen über [dnsUpstream] laufen (UDP oder DoT), nicht über einen Kanal. */
+    private val dnsUpFlows = HashMap<FlowKey, DnsUpstreamFlow>()
+    /** Ein eigener Thread, damit [dnsUpstream] den Engine-Thread nie blockiert. */
+    private val dnsExecutor: java.util.concurrent.ExecutorService? =
+        if (dnsUpstream != null) java.util.concurrent.Executors.newSingleThreadExecutor { r ->
+            Thread(r, "netmap-dns-upstream").apply { isDaemon = true }
+        } else null
     /** Kürzlich gesperrte UDP-Flüsse (Engine-Thread): keine Regelprüfung pro Paket. */
     private val deniedUdp = HashMap<FlowKey, Long>()
     internal val tcp = TcpRelay(this, protector, listener)
@@ -114,6 +126,7 @@ class TunEngine(
                     continue
                 }
                 pb.length = n
+                packetTap?.onTunRead(pb.data, 0, n)
                 inbound.put(pb)
                 if (sleeping.get()) selector.wakeup()
             }
@@ -273,6 +286,7 @@ class TunEngine(
     internal fun writeToTun(b: ByteArray, off: Int, len: Int) {
         try {
             io.write(b, off, len)
+            packetTap?.onTunWrite(b, off, len)
             stats.packetsToApps++
             stats.bytesToApps += len
         } catch (e: IOException) {
@@ -300,6 +314,12 @@ class TunEngine(
         val payloadEnd = minOf(l4 + udpLen, ip.end)
         val payloadLen = payloadEnd - payloadOff
 
+        // Virtuelle DNS-Anfragen über DnsUpstream (UDP oder DoT), kein Kanal im Selector
+        if (dnsUpstream != null && dstPort == 53 && isVirtualDns(b, ip.dstOff, ip.addrLen)) {
+            handleUpstreamDns(scratch.copy(), b, payloadOff, payloadLen)
+            return
+        }
+
         scratch.set(ip.version, IpPacket.PROTO_UDP, b, ip.srcOff, ip.dstOff, ip.addrLen, srcPort, dstPort)
         var s = udpSessions[scratch]
         if (s == null) {
@@ -322,6 +342,43 @@ class TunEngine(
             s.flow.bytesOut += payloadLen
         } catch (e: IOException) {
             closeUdp(s)
+        }
+    }
+
+    /**
+     * DNS-Anfrage über [dnsUpstream] beantworten. Der Upstream-Thread blockiert; die Antwort
+     * wird als fertiges IP/UDP-Paket zurück ins TUN geschrieben.
+     */
+    private fun handleUpstreamDns(key: FlowKey, data: ByteArray, payloadOff: Int, payloadLen: Int) {
+        if (payloadLen <= 0) return
+        var entry = dnsUpFlows[key]
+        if (entry == null) {
+            val flow = newFlow(Protocol.UDP, key, isVirtualDns = true)
+            entry = DnsUpstreamFlow(key, flow)
+            dnsUpFlows[key] = entry
+            listener.onFlowStarted(flow)
+        }
+        entry.lastActive = now
+        entry.flow.bytesOut += payloadLen
+        val request = data.copyOfRange(payloadOff, payloadOff + payloadLen)
+        val upstream = dnsUpstream ?: return
+        dnsExecutor?.execute {
+            val answer = try {
+                upstream.query(request)
+            } catch (e: Exception) {
+                null
+            } ?: return@execute
+            if (answer.size > MAX_UDP_PAYLOAD) return@execute
+            entry.flow.bytesIn += answer.size
+            entry.lastActive = System.currentTimeMillis()
+            listener.onDnsResponse(entry.flow, answer)
+            val hdr = PacketWriter.ipHeaderLen(key.version) + PacketWriter.UDP_HEADER
+            val start = RX_HEADROOM - hdr
+            val rx = ByteArray(start + hdr + answer.size)
+            val l4 = PacketWriter.writeIp(rx, start, key.version, IpPacket.PROTO_UDP, key.dst, key.src, 8 + answer.size, nextIpId())
+            PacketWriter.writeUdp(rx, start, l4, key.version, key.dstPort, key.srcPort, answer.size)
+            System.arraycopy(answer, 0, rx, start + hdr, answer.size)
+            writeToTun(rx, start, hdr + answer.size)
         }
     }
 
@@ -426,6 +483,16 @@ class TunEngine(
                 flowEnded(s.flow)
             }
         }
+        if (dnsUpFlows.isNotEmpty()) {
+            val dit = dnsUpFlows.values.iterator()
+            while (dit.hasNext()) {
+                val e = dit.next()
+                if (now - e.lastActive > DNS_TIMEOUT_MS) {
+                    dit.remove()
+                    flowEnded(e.flow)
+                }
+            }
+        }
     }
 
     private fun closeAll() {
@@ -434,8 +501,12 @@ class TunEngine(
             flowEnded(s.flow)
         }
         udpSessions.clear()
+        for (e in dnsUpFlows.values) flowEnded(e.flow)
+        dnsUpFlows.clear()
+        dnsExecutor?.shutdownNow()
         tcp.closeAll()
         icmp?.close()
+        runCatching { dnsUpstream?.close() }
         runCatching { selector.close() }
         runCatching { io.close() }
     }
@@ -471,4 +542,12 @@ internal class UdpSession(
     var selectionKey: SelectionKey? = null
     var lastActive = 0L
     var answered = false
+}
+
+/** DNS-Fluss, dessen Anfragen über [DnsUpstream] laufen. Nur vom Engine-Thread geändert. */
+internal class DnsUpstreamFlow(
+    val key: FlowKey,
+    val flow: Flow,
+) {
+    @Volatile var lastActive = 0L
 }

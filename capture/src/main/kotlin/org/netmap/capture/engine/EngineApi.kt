@@ -92,6 +92,19 @@ fun interface FlowPolicy {
     fun allow(flow: Flow): Boolean
 }
 
+/**
+ * Optionaler Beobachter für jedes Paket, das die Engine liest (aus dem TUN) oder schreibt (ins TUN).
+ * Aufrufe kommen aus dem Lese- bzw. Engine-Thread und dürfen nicht blockieren; die Daten werden
+ * vom Aufrufer kopiert, wenn sie über den Aufruf hinaus gebraucht werden.
+ */
+interface PacketTap {
+    /** Paket, das die Engine gerade aus dem TUN gelesen hat (von einer App). */
+    fun onTunRead(data: ByteArray, off: Int, len: Int)
+
+    /** Paket, das die Engine gerade ins TUN geschrieben hat (zu einer App). */
+    fun onTunWrite(data: ByteArray, off: Int, len: Int)
+}
+
 /** Ereignisse der Engine. Aufrufe kommen aus dem Engine-Thread und dürfen nicht blockieren. */
 interface EngineListener {
     fun onFlowStarted(flow: Flow)
