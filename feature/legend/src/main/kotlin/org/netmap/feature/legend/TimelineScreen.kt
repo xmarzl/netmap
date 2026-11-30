@@ -56,6 +56,7 @@ import org.netmap.core.ui.R as UiR
 
 private val LockedColor = Color(0xFFEF6C00)
 private val BackgroundColor = Color(0xFF00897B)
+private val MaterialSelection = Color(0xFF555555)
 
 /** Verlauf-Tab: Säulendiagramm, darunter Hintergrundverkehr und Wochenvergleich. */
 @Composable
@@ -125,7 +126,7 @@ private fun BarChart(buckets: List<TimelineBucket>, period: TimelinePeriod, sele
             buckets.forEachIndexed { i, b ->
                 val x = i * barW + gap / 2
                 val w = barW - gap
-                val sel = b === selected
+                val sel = selected != null && b.start == selected.start
                 val hTotal = size.height * b.count / maxCount
                 val hBg = size.height * b.backgroundCount / maxCount
                 val hLock = size.height * b.screenOffCount / maxCount
@@ -145,11 +146,11 @@ private fun BarChart(buckets: List<TimelineBucket>, period: TimelinePeriod, sele
                     size = Size(w, hLock),
                 )
                 if (sel) {
+                    // Auswahl: Unterstrich unter der angetippten Säule.
                     drawRect(
-                        Color.White,
-                        topLeft = Offset(x, 0f),
-                        size = Size(w, size.height - hTotal.coerceAtMost(size.height - 2.dp.toPx())),
-                        alpha = 0.6f,
+                        MaterialSelection,
+                        topLeft = Offset(x, size.height - 3.dp.toPx()),
+                        size = Size(w, 3.dp.toPx()),
                     )
                 }
             }
