@@ -52,6 +52,10 @@ class FakeRepository : EventRepository {
     override fun timeline(filter: EventFilter, now: Long, bucketMillis: Long): Flow<List<TimelineBucket>> = emptyFlow()
     override fun compare(now: Long): Flow<List<CompareRow>> = emptyFlow()
     override fun backgroundStats(range: TimeRange, now: Long): Flow<List<BackgroundStat>> = emptyFlow()
+    override fun mobileUsage(sinceMillis: Long): Flow<List<org.netmap.core.model.MobileUsage>> = emptyFlow()
+    override suspend fun mobileBytesSince(sinceMillis: Long): Long = 0L
+    override suspend fun trackerCountSince(sinceMillis: Long): Int = 0
+    override suspend fun newServerCountSince(sinceMillis: Long): Int = 0
     override fun appPurposeStats(range: TimeRange, now: Long): Flow<List<AppPurposeStat>> = emptyFlow()
     override fun serverStats(filter: EventFilter, now: Long): Flow<List<ServerStat>> = emptyFlow()
     override fun appsOfCountry(countryCode: String, range: TimeRange, now: Long): Flow<List<AppStat>> = emptyFlow()
