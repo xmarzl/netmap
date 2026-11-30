@@ -146,6 +146,20 @@
         <item quantity="other">%d connections today</item>
     </plurals>
     <string name="widget_description">Start/stop, connections today and top 3 countries</string>
+    <string name="widget_active">Active connections: %1$d</string>
+
+    <string name="s_pcap">Packet capture (PCAP)</string>
+    <string name="pcap_capture">Record packets</string>
+    <string name="pcap_capture_desc">Saves up to 96 bytes per packet; contents may be visible. The file stays on the device.</string>
+    <string name="pcap_share">Share capture</string>
+    <string name="pcap_delete">Delete capture</string>
+
+    <string name="dns_mode">DNS forwarding</string>
+    <string name="dns_mode_udp">UDP (unencrypted)</string>
+    <string name="dns_mode_dot">DNS over TLS</string>
+    <string name="dot_host">DoT server hostname</string>
+    <string name="dot_host_hint">Hostname only, e.g. dns.quad9.net. The connection needs the name for the certificate.</string>
+    <string name="dot_host_invalid">Enter a hostname (not empty, no spaces)</string>
     <string name="rules_section_apps">Apps</string>
     <string name="rules_section_rules">Rules</string>
     <string name="rules_search_apps">Search app</string>

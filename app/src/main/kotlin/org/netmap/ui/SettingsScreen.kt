@@ -52,10 +52,13 @@ import org.netmap.DeviceSettings
 import org.netmap.R
 import org.netmap.core.data.repo.Settings
 import org.netmap.core.model.CaptureMode
+import org.netmap.core.model.DnsMode
 import org.netmap.core.ui.formatBytes
 import org.netmap.core.ui.formatDateTime
 import org.netmap.core.ui.formatDuration
 import org.netmap.geo.GeoDbState
+import androidx.core.content.FileProvider
+import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -67,6 +70,8 @@ fun SettingsScreen(env: AppEnvironment, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     var confirmClear by remember { mutableStateOf(false) }
     var dnsText by remember { mutableStateOf(s.upstreamDns) }
+    var dotText by remember { mutableStateOf(s.dotHost) }
+    val dotValid = remember(dotText) { dotText.trim().isNotEmpty() && !dotText.trim().contains(' ') }
     var limitText by remember(s.mobileLimitMb) { mutableStateOf(s.mobileLimitMb.toString()) }
     val limitMb = remember(limitText) { limitText.trim().toIntOrNull()?.coerceAtLeast(0) }
     var storage by remember { mutableStateOf<StorageStats?>(null) }
@@ -130,12 +135,57 @@ fun SettingsScreen(env: AppEnvironment, onBack: () -> Unit) {
                         onClick = { change(restart = true) { it.copy(upstreamDns = dnsText.trim()) } },
                     ) { Text(stringResource(R.string.action_apply)) }
                 }
+                Text(
+                    stringResource(R.string.dns_mode),
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
+                    FilterChip(
+                        selected = s.dnsMode == DnsMode.UDP,
+                        onClick = { change(restart = true) { it.copy(dnsMode = DnsMode.UDP) } },
+                        label = { Text(stringResource(R.string.dns_mode_udp)) },
+                    )
+                    FilterChip(
+                        selected = s.dnsMode == DnsMode.DOT,
+                        onClick = { change(restart = true) { it.copy(dnsMode = DnsMode.DOT) } },
+                        label = { Text(stringResource(R.string.dns_mode_dot)) },
+                    )
+                }
+                if (s.dnsMode == DnsMode.DOT) {
+                    OutlinedTextField(
+                        value = dotText,
+                        onValueChange = { dotText = it },
+                        label = { Text(stringResource(R.string.dot_host)) },
+                        isError = !dotValid,
+                        supportingText = { Text(stringResource(if (dotValid) R.string.dot_host_hint else R.string.dot_host_invalid)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                    )
+                    TextButton(
+                        enabled = dotValid && dotText.trim() != s.dotHost,
+                        onClick = { change(restart = true) { it.copy(dotHost = dotText.trim()) } },
+                    ) { Text(stringResource(R.string.action_apply)) }
+                }
             }
             Toggle(R.string.exclude_lan, R.string.exclude_lan_desc, s.excludeLan, enabled = s.captureMode == CaptureMode.FULL) {
                 change(restart = true) { st -> st.copy(excludeLan = it) }
             }
             Toggle(R.string.start_on_boot, R.string.start_on_boot_desc, s.startOnBoot) { v -> change { it.copy(startOnBoot = v) } }
             ActionRow(R.string.always_on, R.string.always_on_desc) { DeviceSettings.openVpnSettings(ctx) }
+
+            Section(R.string.s_pcap)
+            Toggle(R.string.pcap_capture, R.string.pcap_capture_desc, s.pcapCapture) { v ->
+                change { it.copy(pcapCapture = v) }
+            }
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { sharePcap(ctx) }, enabled = pcapFiles(ctx).isNotEmpty()) {
+                    Text(stringResource(R.string.pcap_share))
+                }
+                OutlinedButton(onClick = { deletePcap(ctx) }, enabled = pcapFiles(ctx).isNotEmpty()) {
+                    Text(stringResource(R.string.pcap_delete))
+                }
+            }
 
             Section(R.string.s_data)
             Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
@@ -328,4 +378,42 @@ private fun Stat(label: Int, value: String) {
         Text(stringResource(label), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
         Text(value, style = MaterialTheme.typography.bodyMedium)
     }
+}
+
+// ---------------------------------------------------------------- PCAP-Mitschnitt
+
+private const val PCAP_MIME = "application/vnd.tcpdump.pcap"
+
+/** Muss zur Provider-Deklaration im Manifest passen. */
+private fun pcapAuthority(ctx: android.content.Context) = "${ctx.packageName}.exports"
+
+private fun pcapDir(ctx: android.content.Context) = File(ctx.filesDir, "pcap")
+
+private fun pcapFiles(ctx: android.content.Context): List<File> =
+    pcapDir(ctx).listFiles()?.filter { it.isFile && it.length() > 0 }?.sortedBy { it.name } ?: emptyList()
+
+/** Mitschnitt über das Teilen-Menü anbieten (alle Dateien, MIME application/vnd.tcpdump.pcap). */
+private fun sharePcap(ctx: android.content.Context) {
+    val files = pcapFiles(ctx)
+    if (files.isEmpty()) return
+    val uris = ArrayList(files.map { FileProvider.getUriForFile(ctx, pcapAuthority(ctx), it) })
+    val intent = if (uris.size == 1) {
+        android.content.Intent(android.content.Intent.ACTION_SEND)
+            .setType(PCAP_MIME)
+            .putExtra(android.content.Intent.EXTRA_STREAM, uris[0])
+    } else {
+        android.content.Intent(android.content.Intent.ACTION_SEND_MULTIPLE)
+            .setType(PCAP_MIME)
+            .putParcelableArrayListExtra(android.content.Intent.EXTRA_STREAM, uris)
+    }
+    intent.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    ctx.startActivity(
+        android.content.Intent.createChooser(intent, ctx.getString(org.netmap.R.string.pcap_share))
+            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+    )
+}
+
+/** Alle Mitschnitt-Dateien auf dem Gerät löschen. */
+private fun deletePcap(ctx: android.content.Context) {
+    pcapFiles(ctx).forEach { runCatching { it.delete() } }
 }

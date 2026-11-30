@@ -41,17 +41,19 @@ object WidgetUpdater {
         val env = (ctx as NetMapApplication).env
         val summary = runCatching { env.events.todaySummary(dayStart()) }.getOrNull()
         val running = env.capture.state.value.isRunning || env.settings.current.captureWanted
+        val active = env.capture.stats.value.activeFlows
 
-        mgr.updateAppWidget(ids, buildViews(ctx, summary, running))
+        mgr.updateAppWidget(ids, buildViews(ctx, summary, running, active))
     }
 
-    fun buildViews(ctx: Context, summary: TodaySummary?, running: Boolean): RemoteViews =
+    fun buildViews(ctx: Context, summary: TodaySummary?, running: Boolean, activeFlows: Int = 0): RemoteViews =
         RemoteViews(ctx.packageName, R.layout.widget_netmap).apply {
             setTextViewText(R.id.widget_status, ctx.getString(if (running) R.string.widget_running else R.string.widget_stopped))
             setTextViewText(
                 R.id.widget_count,
                 ctx.resources.getQuantityString(R.plurals.widget_today, summary?.count ?: 0, summary?.count ?: 0),
             )
+            setTextViewText(R.id.widget_active, ctx.getString(R.string.widget_active, activeFlows))
             val top = summary?.topCountries.orEmpty()
             setTextViewText(
                 R.id.widget_countries,

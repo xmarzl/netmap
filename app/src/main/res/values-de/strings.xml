@@ -145,6 +145,20 @@
         <item quantity="other">%d Verbindungen heute</item>
     </plurals>
     <string name="widget_description">Start/Stopp, Verbindungen heute und Top-3-Länder</string>
+    <string name="widget_active">Aktive Verbindungen: %1$d</string>
+
+    <string name="s_pcap">Pakete aufzeichnen (PCAP)</string>
+    <string name="pcap_capture">Pakete mitschneiden</string>
+    <string name="pcap_capture_desc">Speichert bis zu 96 Byte pro Paket, Inhalt kann sichtbar sein. Datei bleibt auf dem Gerät.</string>
+    <string name="pcap_share">Mitschnitt teilen</string>
+    <string name="pcap_delete">Mitschnitt löschen</string>
+
+    <string name="dns_mode">DNS-Weiterleitung</string>
+    <string name="dns_mode_udp">UDP (unverschlüsselt)</string>
+    <string name="dns_mode_dot">DNS über TLS</string>
+    <string name="dot_host">DoT-Server-Hostname</string>
+    <string name="dot_host_hint">Nur Hostname, z. B. dns.quad9.net. Die Verbindung braucht den Namen für das Zertifikat.</string>
+    <string name="dot_host_invalid">Hostname angeben (nicht leer, keine Leerzeichen)</string>
     <string name="rules_section_apps">Apps</string>
     <string name="rules_section_rules">Regeln</string>
     <string name="rules_search_apps">App suchen</string>
