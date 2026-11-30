@@ -3,6 +3,7 @@
     <string name="vpn_consent_denied">Ohne VPN-Erlaubnis kann NetMap nichts aufzeichnen.</string>
     <string name="tab_map">Karte</string>
     <string name="tab_logs">Logs</string>
+    <string name="tab_timeline">Verlauf</string>
     <string name="tab_legend">Legende</string>
     <string name="tab_rules">Sperren</string>
     <string name="status_running_dns">Aufzeichnung · DNS-Modus</string>

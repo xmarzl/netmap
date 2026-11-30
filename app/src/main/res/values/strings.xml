@@ -4,6 +4,7 @@
     <string name="vpn_consent_denied">Without VPN permission NetMap cannot record anything.</string>
     <string name="tab_map">Map</string>
     <string name="tab_logs">Logs</string>
+    <string name="tab_timeline">Timeline</string>
     <string name="tab_legend">Legend</string>
     <string name="tab_rules">Rules</string>
     <string name="status_running_dns">Recording · DNS mode</string>

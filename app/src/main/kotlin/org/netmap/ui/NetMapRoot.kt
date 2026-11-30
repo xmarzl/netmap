@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.Timeline
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -71,6 +72,8 @@ import org.netmap.feature.legend.LegendScreen
 import org.netmap.feature.legend.LegendViewModel
 import org.netmap.feature.legend.ServerDetailScreen
 import org.netmap.feature.legend.ServerDetailViewModel
+import org.netmap.feature.legend.TimelineScreen
+import org.netmap.feature.legend.TimelineViewModel
 import org.netmap.feature.logs.EventDetailScreen
 import org.netmap.feature.logs.EventDetailViewModel
 import org.netmap.feature.logs.LogsScreen
@@ -86,6 +89,7 @@ object Routes {
     const val MAP = "map"
     const val LOGS = "logs"
     const val LEGEND = "legend"
+    const val TIMELINE = "timeline"
     const val APP_LOG = "log/app/{pkg}?label={label}"
     const val COUNTRY_LOG = "log/country/{cc}"
     const val SERVER_LOG = "log/server/{key}?name={name}"
@@ -109,6 +113,7 @@ private data class Tab(val route: String, val label: Int, val icon: ImageVector)
 private val TABS = listOf(
     Tab(Routes.MAP, R.string.tab_map, Icons.Filled.Map),
     Tab(Routes.LOGS, R.string.tab_logs, Icons.AutoMirrored.Filled.List),
+    Tab(Routes.TIMELINE, R.string.tab_timeline, Icons.Filled.Timeline),
     Tab(Routes.LEGEND, R.string.tab_legend, Icons.Filled.Public),
     Tab(Routes.RULES, R.string.tab_rules, Icons.Filled.Block),
 )
@@ -200,6 +205,17 @@ fun NetMapRoot(env: AppEnvironment, onStartCapture: () -> Unit, onStopCapture: (
                 composable(Routes.LOGS) {
                     val vm = viewModel(key = "logs:all") { LogsViewModel(env.events, env.filters, LogScope.All) }
                     LogsScreen(vm, onOpenEvent = { nav.navigate(Routes.event(it)) })
+                }
+                composable(Routes.TIMELINE) {
+                    val vm = viewModel { TimelineViewModel(env.events, env.filters) }
+                    TimelineScreen(vm, onOpenLog = { range ->
+                        env.filters.setRange(range)
+                        nav.navigate(Routes.LOGS) {
+                            popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    })
                 }
                 composable(Routes.LEGEND) {
                     val vm = viewModel { LegendViewModel(env.events, env.filters) }
