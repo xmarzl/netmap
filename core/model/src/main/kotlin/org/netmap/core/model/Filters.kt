@@ -24,14 +24,20 @@ data class EventFilter(
     val servers: Set<String> = emptySet(),
     val range: TimeRange = TimeRange.ALL,
     val query: String = "",
+    /** Nur Verkehr bei gesperrtem Handy (screenOn = false). */
+    val screenOff: Boolean = false,
+    /** Nur Hintergrundverkehr (appForeground = false). */
+    val backgroundOnly: Boolean = false,
 ) {
     val isActive: Boolean
         get() = apps.isNotEmpty() || countries.isNotEmpty() || purposes.isNotEmpty() ||
-            servers.isNotEmpty() || range != TimeRange.ALL || query.isNotBlank()
+            servers.isNotEmpty() || range != TimeRange.ALL || query.isNotBlank() ||
+            screenOff || backgroundOnly
 
     val activeCount: Int
         get() = apps.size + countries.size + purposes.size + servers.size +
-            (if (range != TimeRange.ALL) 1 else 0) + (if (query.isNotBlank()) 1 else 0)
+            (if (range != TimeRange.ALL) 1 else 0) + (if (query.isNotBlank()) 1 else 0) +
+            (if (screenOff) 1 else 0) + (if (backgroundOnly) 1 else 0)
 }
 
 /** Einschränkung eines Logs auf eine App, ein Land, einen Server oder einen Ort (zusätzlich zum globalen Filter). */

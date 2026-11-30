@@ -12,6 +12,8 @@ data class PlaceAppStat(
     val count: Int,
     val bytes: Long,
     val lastSeen: Long,
+    /** Häufigster Zweck an diesem Ort (alle Apps), siehe [Place.topPurpose]. */
+    val topPurpose: Purpose? = null,
 )
 
 /** Ein Ort mit allen Apps zusammengefasst. */
@@ -27,6 +29,8 @@ data class Place(
     /** App mit den meisten Einträgen an diesem Ort (bestimmt die Farbe). */
     val topPackage: String,
     val apps: Int,
+    /** Häufigster Zweck an diesem Ort (nach Anzahl der Einträge), null = unbekannt. */
+    val topPurpose: Purpose? = null,
 )
 
 data class AppStat(
@@ -96,6 +100,45 @@ data class TodaySummary(
     val topCountries: List<CountryStat>,
 )
 
+/** Ein Zeitabschnitt der Zeitleiste. Bucket-Größe wählt der Aufrufer (5 Min, 1 Stunde, 1 Tag). */
+data class TimelineBucket(
+    /** Beginn des Abschnitts in ms seit 1970. */
+    val start: Long,
+    val count: Int,
+    val bytes: Long,
+    /** Einträge bei gesperrtem Handy (screenOn = false). */
+    val screenOffCount: Int,
+    /** Einträge im Hintergrund (appForeground = false). */
+    val backgroundCount: Int,
+)
+
+/** Art einer Zeile im Wochenvergleich. */
+enum class CompareKind { APP, SERVER, COUNTRY }
+
+/** Eine Zeile des Wochenvergleichs: „letzte 7 Tage“ gegen „die 7 Tage davor“. */
+data class CompareRow(
+    val kind: CompareKind,
+    /** packageName, Server-Schlüssel (siehe ServerStat.serverKey) oder Ländercode. */
+    val key: String,
+    val label: String,
+    val countThis: Int,
+    val countPrev: Int,
+    val bytesThis: Long,
+    val bytesPrev: Long,
+)
+
+/** Hintergrundverkehr einer App: Anzahl und Bytes im Hintergrund und gesamt. */
+data class BackgroundStat(
+    val packageName: String,
+    val appLabel: String,
+    val count: Int,
+    val bytes: Long,
+    /** Einträge mit appForeground = false. */
+    val backgroundCount: Int,
+    /** Bytes der Einträge mit appForeground = false. */
+    val backgroundBytes: Long,
+)
+
 /** Fasst Orte (pro App) zu Orten (alle Apps) zusammen. */
 fun List<PlaceAppStat>.toPlaces(): List<Place> =
     groupBy { it.lat to it.lon }.map { (_, rows) ->
@@ -111,6 +154,7 @@ fun List<PlaceAppStat>.toPlaces(): List<Place> =
             lastSeen = rows.maxOf { it.lastSeen },
             topPackage = top.packageName,
             apps = rows.size,
+            topPurpose = rows.firstNotNullOfOrNull { it.topPurpose },
         )
     }
 

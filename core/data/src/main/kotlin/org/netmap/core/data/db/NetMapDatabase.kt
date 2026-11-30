@@ -18,13 +18,24 @@ data class AppCountry(
     val firstSeen: Long,
 )
 
-@Database(entities = [ConnectionEvent::class, AppCountry::class, Rule::class], version = 3, exportSchema = true)
+@Database(entities = [ConnectionEvent::class, AppCountry::class, Rule::class], version = 4, exportSchema = true)
 abstract class NetMapDatabase : RoomDatabase() {
     abstract fun events(): EventDao
 
     abstract fun rules(): RuleDao
 
     companion object {
+        /**
+         * Version 3 → 4: neue Spalten screenOn, appForeground (beide nullable Boolean).
+         * Alte Zeilen bleiben unverändert (NULL = unbekannt), kein Datenverlust.
+         */
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE events ADD COLUMN screenOn INTEGER")
+                db.execSQL("ALTER TABLE events ADD COLUMN appForeground INTEGER")
+            }
+        }
+
         /**
          * Version 2 → 3: neue Tabelle `rules` für Sperr-Regeln, Nutzerdaten bleiben erhalten.
          */
@@ -74,7 +85,7 @@ abstract class NetMapDatabase : RoomDatabase() {
 
         fun create(context: Context): NetMapDatabase =
             Room.databaseBuilder(context.applicationContext, NetMapDatabase::class.java, "netmap.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 .build()
 
         fun inMemory(context: Context): NetMapDatabase =

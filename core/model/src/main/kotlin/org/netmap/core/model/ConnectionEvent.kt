@@ -60,6 +60,10 @@ data class ConnectionEvent(
     val connectionKind: ConnectionKind? = null,
     /** Zweck laut Zielname, siehe [PurposeClassifier]. */
     val purpose: Purpose? = null,
+    /** War das Display an (PowerManager.isInteractive beim Start)? null = unbekannt (alte Daten). */
+    val screenOn: Boolean? = null,
+    /** War die App sichtbar (Vordergrund)? null = unbekannt. */
+    val appForeground: Boolean? = null,
 ) {
     /** Bester verfügbarer Name der Gegenstelle. */
     val displayHost: String get() = domain ?: sni ?: ip
