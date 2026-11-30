@@ -8,6 +8,7 @@ import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
 import org.netmap.core.model.AppStat
 import org.netmap.core.model.AppPurposeStat
+import org.netmap.core.model.BackgroundStat
 import org.netmap.core.model.ConnectionEvent
 import org.netmap.core.model.CountryStat
 import org.netmap.core.model.FlowStatus
@@ -16,6 +17,7 @@ import org.netmap.core.model.PurposeStat
 import org.netmap.core.model.ServerAppStat
 import org.netmap.core.model.ServerKindStat
 import org.netmap.core.model.ServerStat
+import org.netmap.core.model.TimelineBucket
 
 /**
  * Alle Lese-Abfragen teilen dieselbe Filterbedingung (siehe [FILTER]).
@@ -61,6 +63,7 @@ interface EventDao {
         allPurposes: Boolean, purposes: List<String>, allServers: Boolean, servers: List<String>,
         like: String, scopeApp: String?, scopeCountry: String?, scopeServer: String?,
         hasArea: Boolean, minLat: Double, maxLat: Double, minLon: Double, maxLon: Double,
+        screenOff: Boolean, backgroundOnly: Boolean,
     ): PagingSource<Int, ConnectionEvent>
 
     @Query("SELECT * FROM events WHERE $FILTER ORDER BY timestamp DESC, id DESC LIMIT :limit OFFSET :offset")
@@ -69,13 +72,16 @@ interface EventDao {
         allPurposes: Boolean, purposes: List<String>, allServers: Boolean, servers: List<String>,
         like: String, scopeApp: String?, scopeCountry: String?, scopeServer: String?,
         hasArea: Boolean, minLat: Double, maxLat: Double, minLon: Double, maxLon: Double,
+        screenOff: Boolean, backgroundOnly: Boolean,
         limit: Int, offset: Int,
     ): List<ConnectionEvent>
 
     @Query(
         """SELECT lat, lon, MAX(city) AS city, MAX(countryCode) AS countryCode, MAX(countryName) AS countryName,
            packageName, MAX(appLabel) AS appLabel, COUNT(*) AS count, SUM(bytesOut + bytesIn) AS bytes,
-           MAX(timestamp) AS lastSeen
+           MAX(timestamp) AS lastSeen,
+           (SELECT purpose FROM events e2 WHERE e2.lat = events.lat AND e2.lon = events.lon
+              AND e2.purpose IS NOT NULL GROUP BY e2.purpose ORDER BY COUNT(*) DESC LIMIT 1) AS topPurpose
            FROM events WHERE lat IS NOT NULL AND lon IS NOT NULL AND $FILTER
            GROUP BY lat, lon, packageName""",
     )
@@ -84,6 +90,7 @@ interface EventDao {
         allPurposes: Boolean, purposes: List<String>, allServers: Boolean, servers: List<String>,
         like: String, scopeApp: String?, scopeCountry: String?, scopeServer: String?,
         hasArea: Boolean, minLat: Double, maxLat: Double, minLon: Double, maxLon: Double,
+        screenOff: Boolean, backgroundOnly: Boolean,
     ): Flow<List<PlaceAppStat>>
 
     @Query(
@@ -124,6 +131,7 @@ interface EventDao {
         allPurposes: Boolean, purposes: List<String>, allServers: Boolean, servers: List<String>,
         like: String, scopeApp: String?, scopeCountry: String?, scopeServer: String?,
         hasArea: Boolean, minLat: Double, maxLat: Double, minLon: Double, maxLon: Double,
+        screenOff: Boolean, backgroundOnly: Boolean,
     ): Flow<List<ServerStat>>
 
     /** Apps, die Verbindungen in dieses Land haben (kurze Liste auf der Länder-Seite). */
@@ -168,6 +176,84 @@ interface EventDao {
            FROM events WHERE packageName = :packageName AND timestamp >= :since GROUP BY purpose""",
     )
     suspend fun purposesOfApp(packageName: String, since: Long): List<PurposeStat>
+
+    // ---------------------------------------------------------------- Auswertung (Zeitleiste, Vergleich, Hintergrund)
+
+    /**
+     * Zeitleiste: Einträge in Abschnitte der Länge [bucketMillis] (wahlweise 5 Minuten, 1 Stunde, 1 Tag).
+     * start = (timestamp / bucket) * bucket in ms seit 1970.
+     */
+    @Query(
+        """SELECT (timestamp / :bucketMillis) * :bucketMillis AS start,
+           COUNT(*) AS count, SUM(bytesOut + bytesIn) AS bytes,
+           SUM(CASE WHEN screenOn = 0 THEN 1 ELSE 0 END) AS screenOffCount,
+           SUM(CASE WHEN appForeground = 0 THEN 1 ELSE 0 END) AS backgroundCount
+           FROM events WHERE $FILTER GROUP BY start ORDER BY start""",
+    )
+    fun timeline(
+        since: Long, allApps: Boolean, apps: List<String>, allCountries: Boolean, countries: List<String>,
+        allPurposes: Boolean, purposes: List<String>, allServers: Boolean, servers: List<String>,
+        like: String, scopeApp: String?, scopeCountry: String?, scopeServer: String?,
+        hasArea: Boolean, minLat: Double, maxLat: Double, minLon: Double, maxLon: Double,
+        screenOff: Boolean, backgroundOnly: Boolean,
+        bucketMillis: Long,
+    ): Flow<List<TimelineBucket>>
+
+    /** Rohzeile für den Wochenvergleich (Art setzt das Repository). */
+    data class CompareRowData(
+        val key: String,
+        val label: String?,
+        val countThis: Int,
+        val countPrev: Int,
+        val bytesThis: Long,
+        val bytesPrev: Long,
+    )
+
+    /** Wochenvergleich je App: letzte 7 Tage gegen die 7 Tage davor, die 50 größten. */
+    @Query(
+        """SELECT packageName AS key, MAX(appLabel) AS label,
+           SUM(CASE WHEN timestamp >= :since THEN 1 ELSE 0 END) AS countThis,
+           SUM(CASE WHEN timestamp < :since THEN 1 ELSE 0 END) AS countPrev,
+           SUM(CASE WHEN timestamp >= :since THEN bytesOut + bytesIn ELSE 0 END) AS bytesThis,
+           SUM(CASE WHEN timestamp < :since THEN bytesOut + bytesIn ELSE 0 END) AS bytesPrev
+           FROM events WHERE timestamp >= :prevSince GROUP BY packageName
+           ORDER BY countThis DESC LIMIT :limit""",
+    )
+    suspend fun compareApps(since: Long, prevSince: Long, limit: Int): List<CompareRowData>
+
+    /** Wochenvergleich je Server (Zielname, sonst IP). */
+    @Query(
+        """SELECT $SERVER_KEY AS key, MAX(COALESCE(sni, domain)) AS label,
+           SUM(CASE WHEN timestamp >= :since THEN 1 ELSE 0 END) AS countThis,
+           SUM(CASE WHEN timestamp < :since THEN 1 ELSE 0 END) AS countPrev,
+           SUM(CASE WHEN timestamp >= :since THEN bytesOut + bytesIn ELSE 0 END) AS bytesThis,
+           SUM(CASE WHEN timestamp < :since THEN bytesOut + bytesIn ELSE 0 END) AS bytesPrev
+           FROM events WHERE timestamp >= :prevSince GROUP BY serverKey
+           ORDER BY countThis DESC LIMIT :limit""",
+    )
+    suspend fun compareServers(since: Long, prevSince: Long, limit: Int): List<CompareRowData>
+
+    /** Wochenvergleich je Land (ohne Land = ??). */
+    @Query(
+        """SELECT IFNULL(countryCode, '??') AS key, MAX(countryName) AS label,
+           SUM(CASE WHEN timestamp >= :since THEN 1 ELSE 0 END) AS countThis,
+           SUM(CASE WHEN timestamp < :since THEN 1 ELSE 0 END) AS countPrev,
+           SUM(CASE WHEN timestamp >= :since THEN bytesOut + bytesIn ELSE 0 END) AS bytesThis,
+           SUM(CASE WHEN timestamp < :since THEN bytesOut + bytesIn ELSE 0 END) AS bytesPrev
+           FROM events WHERE timestamp >= :prevSince GROUP BY key
+           ORDER BY countThis DESC LIMIT :limit""",
+    )
+    suspend fun compareCountries(since: Long, prevSince: Long, limit: Int): List<CompareRowData>
+
+    /** Hintergrundverkehr je App: Anzahl und Bytes mit appForeground = false und gesamt. */
+    @Query(
+        """SELECT packageName, MAX(appLabel) AS appLabel, COUNT(*) AS count,
+           SUM(bytesOut + bytesIn) AS bytes,
+           SUM(CASE WHEN appForeground = 0 THEN 1 ELSE 0 END) AS backgroundCount,
+           SUM(CASE WHEN appForeground = 0 THEN bytesOut + bytesIn ELSE 0 END) AS backgroundBytes
+           FROM events WHERE timestamp >= :since GROUP BY packageName ORDER BY backgroundCount DESC""",
+    )
+    fun backgroundStats(since: Long): Flow<List<BackgroundStat>>
 
     // ---------------------------------------------------------------- Nachtragen des Zwecks (Backfill)
 
@@ -231,6 +317,8 @@ interface EventDao {
             AND (:scopeApp IS NULL OR packageName = :scopeApp)
             AND (:scopeCountry IS NULL OR IFNULL(countryCode, '??') = :scopeCountry)
             AND (:scopeServer IS NULL OR $SERVER_KEY = :scopeServer)
-            AND (NOT :hasArea OR (lat BETWEEN :minLat AND :maxLat AND lon BETWEEN :minLon AND :maxLon))"""
+            AND (NOT :hasArea OR (lat BETWEEN :minLat AND :maxLat AND lon BETWEEN :minLon AND :maxLon))
+            AND (:screenOff = 0 OR screenOn = 0)
+            AND (:backgroundOnly = 0 OR appForeground = 0)"""
     }
 }

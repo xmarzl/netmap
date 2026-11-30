@@ -5,12 +5,16 @@ import androidx.paging.PagingConfig
 import androidx.paging.PagingData
 import androidx.room.withTransaction
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import org.netmap.core.data.db.AppCountry
 import org.netmap.core.data.db.EventDao
 import org.netmap.core.data.db.NetMapDatabase
 import org.netmap.core.model.AppPurposeStat
 import org.netmap.core.model.AppStat
+import org.netmap.core.model.BackgroundStat
+import org.netmap.core.model.CompareKind
+import org.netmap.core.model.CompareRow
 import org.netmap.core.model.ConnectionEvent
 import org.netmap.core.model.CountryStat
 import org.netmap.core.model.EventFilter
@@ -22,6 +26,7 @@ import org.netmap.core.model.ServerAppStat
 import org.netmap.core.model.ServerKindStat
 import org.netmap.core.model.ServerStat
 import org.netmap.core.model.TimeRange
+import org.netmap.core.model.TimelineBucket
 import org.netmap.core.model.TodaySummary
 import org.netmap.core.model.toPlaces
 
@@ -38,6 +43,7 @@ class RoomEventRepository(
                 q.allPurposes, q.purposes, q.allServers, q.servers,
                 q.like, q.scopeApp, q.scopeCountry, q.scopeServer,
                 q.hasArea, q.minLat, q.maxLat, q.minLon, q.maxLon,
+                q.screenOff, q.backgroundOnly,
             )
         }.flow
     }
@@ -49,6 +55,7 @@ class RoomEventRepository(
             q.allPurposes, q.purposes, q.allServers, q.servers,
             q.like, q.scopeApp, q.scopeCountry, q.scopeServer,
             q.hasArea, q.minLat, q.maxLat, q.minLon, q.maxLon,
+            q.screenOff, q.backgroundOnly,
         ).map { it.toPlaces() }
     }
 
@@ -66,6 +73,7 @@ class RoomEventRepository(
             q.allPurposes, q.purposes, q.allServers, q.servers,
             q.like, q.scopeApp, q.scopeCountry, q.scopeServer,
             q.hasArea, q.minLat, q.maxLat, q.minLon, q.maxLon,
+            q.screenOff, q.backgroundOnly,
         )
     }
 
@@ -91,6 +99,34 @@ class RoomEventRepository(
     override suspend fun purposesOfApp(packageName: String, range: TimeRange, now: Long): List<PurposeStat> =
         dao.purposesOfApp(packageName, range.since(now))
 
+    override fun timeline(filter: EventFilter, now: Long, bucketMillis: Long): Flow<List<TimelineBucket>> {
+        val q = QueryArgs.of(filter, LogScope.All, now)
+        return dao.timeline(
+            q.since, q.allApps, q.apps, q.allCountries, q.countries,
+            q.allPurposes, q.purposes, q.allServers, q.servers,
+            q.like, q.scopeApp, q.scopeCountry, q.scopeServer,
+            q.hasArea, q.minLat, q.maxLat, q.minLon, q.maxLon,
+            q.screenOff, q.backgroundOnly, bucketMillis,
+        )
+    }
+
+    override fun compare(now: Long): Flow<List<CompareRow>> {
+        val since = now - WEEK_MS
+        val prevSince = now - 2 * WEEK_MS
+        fun List<EventDao.CompareRowData>.rows(kind: CompareKind) = map {
+            CompareRow(kind, it.key, it.label ?: it.key, it.countThis, it.countPrev, it.bytesThis, it.bytesPrev)
+        }
+        val apps = dao.compareApps(since, prevSince, COMPARE_LIMIT).rows(CompareKind.APP)
+        val servers = dao.compareServers(since, prevSince, COMPARE_LIMIT).rows(CompareKind.SERVER)
+        val countries = dao.compareCountries(since, prevSince, COMPARE_LIMIT).rows(CompareKind.COUNTRY)
+        return flow {
+            emit(apps + servers + countries)
+        }
+    }
+
+    override fun backgroundStats(range: TimeRange, now: Long): Flow<List<BackgroundStat>> =
+        dao.backgroundStats(range.since(now))
+
     override suspend fun backfillPurposes(classifier: PurposeClassifier): Int {
         var changed = 0
         // Erst die Zeilen ohne Zielnamen auf den Standard-Zweck setzen …
@@ -115,7 +151,8 @@ class RoomEventRepository(
                 q.since, q.allApps, q.apps, q.allCountries, q.countries,
                 q.allPurposes, q.purposes, q.allServers, q.servers,
                 q.like, q.scopeApp, q.scopeCountry, q.scopeServer,
-                q.hasArea, q.minLat, q.maxLat, q.minLon, q.maxLon, EXPORT_CHUNK, offset,
+                q.hasArea, q.minLat, q.maxLat, q.minLon, q.maxLon,
+                q.screenOff, q.backgroundOnly, EXPORT_CHUNK, offset,
             )
             if (chunk.isEmpty()) break
             sink(chunk)
@@ -160,6 +197,10 @@ class RoomEventRepository(
 
         /** Länge der kurzen Listen (Apps, Server) auf der Länder-Seite. */
         const val PEEK_LIMIT = 5
+
+        /** Wochenvergleich: 7 Tage, höchstens die 50 größten je Art. */
+        const val WEEK_MS = 7 * 24 * 60 * 60_000L
+        const val COMPARE_LIMIT = 50
     }
 }
 
@@ -183,6 +224,8 @@ internal data class QueryArgs(
     val maxLat: Double,
     val minLon: Double,
     val maxLon: Double,
+    val screenOff: Boolean,
+    val backgroundOnly: Boolean,
 ) {
     companion object {
         fun of(filter: EventFilter, scope: LogScope, now: Long): QueryArgs {
@@ -206,6 +249,8 @@ internal data class QueryArgs(
                 maxLat = area?.maxLat ?: 0.0,
                 minLon = area?.minLon ?: 0.0,
                 maxLon = area?.maxLon ?: 0.0,
+                screenOff = filter.screenOff,
+                backgroundOnly = filter.backgroundOnly,
             )
         }
 

@@ -4,6 +4,8 @@ import androidx.paging.PagingData
 import kotlinx.coroutines.flow.Flow
 import org.netmap.core.model.AppPurposeStat
 import org.netmap.core.model.AppStat
+import org.netmap.core.model.BackgroundStat
+import org.netmap.core.model.CompareRow
 import org.netmap.core.model.ConnectionEvent
 import org.netmap.core.model.CountryStat
 import org.netmap.core.model.EventFilter
@@ -17,6 +19,7 @@ import org.netmap.core.model.ServerAppStat
 import org.netmap.core.model.ServerKindStat
 import org.netmap.core.model.ServerStat
 import org.netmap.core.model.TimeRange
+import org.netmap.core.model.TimelineBucket
 import org.netmap.core.model.TodaySummary
 
 /** Änderung an einem bereits gespeicherten Verbindungs-Eintrag. */
@@ -62,6 +65,15 @@ interface EventRepository {
     suspend fun serverKinds(serverKey: String): List<ServerKindStat>
     suspend fun serverApps(serverKey: String): List<ServerAppStat>
     suspend fun purposesOfApp(packageName: String, range: TimeRange, now: Long): List<PurposeStat>
+
+    /** Zeitleiste: Einträge in Abschnitte der Länge [bucketMillis] (5 Minuten, 1 Stunde, 1 Tag). */
+    fun timeline(filter: EventFilter, now: Long, bucketMillis: Long): Flow<List<TimelineBucket>>
+
+    /** Wochenvergleich: letzte 7 Tage gegen die 7 Tage davor, je Art höchstens die 50 größten. */
+    fun compare(now: Long): Flow<List<CompareRow>>
+
+    /** Hintergrundverkehr je App: Anzahl und Bytes im Hintergrund und gesamt. */
+    fun backgroundStats(range: TimeRange, now: Long): Flow<List<BackgroundStat>>
 
     /** Liefert alle passenden Einträge in Blöcken (für den Export). */
     suspend fun export(filter: EventFilter, scope: LogScope, now: Long, sink: suspend (List<ConnectionEvent>) -> Unit)
