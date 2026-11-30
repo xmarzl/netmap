@@ -34,6 +34,7 @@ class TunEngine(
     private val listener: EngineListener,
     private val config: EngineConfig,
     private val icmp: IcmpForwarder? = null,
+    internal val policy: FlowPolicy = FlowPolicy { true },
 ) {
     val stats = EngineStats()
 
@@ -57,6 +58,8 @@ class TunEngine(
     private val rx = ByteArray(RX_SIZE)
     private val rxBuf: ByteBuffer = ByteBuffer.wrap(rx)
     private val udpSessions = HashMap<FlowKey, UdpSession>()
+    /** Kürzlich gesperrte UDP-Flüsse (Engine-Thread): keine Regelprüfung pro Paket. */
+    private val deniedUdp = HashMap<FlowKey, Long>()
     internal val tcp = TcpRelay(this, protector, listener)
 
     private val finishedElsewhere = java.util.concurrent.ConcurrentLinkedQueue<Flow>()
@@ -239,10 +242,17 @@ class TunEngine(
         listener.onFlowClosed(flow)
     }
 
-    /** ICMP-Fluss aus dem aktuellen Paket anlegen (Engine-Thread). Schlüssel: Adressen + Echo-ID. */
-    internal fun startIcmpFlow(b: ByteArray, ip: IpPacket, identifier: Int): Flow {
+    /** ICMP-Fluss aus dem aktuellen Paket anlegen (Engine-Thread). Schlüssel: Adressen + Echo-ID. Gesperrt: null. */
+    internal fun startIcmpFlow(b: ByteArray, ip: IpPacket, identifier: Int): Flow? {
         scratch.set(ip.version, ip.protocol, b, ip.srcOff, ip.dstOff, ip.addrLen, identifier, 0)
-        val flow = newFlow(Protocol.ICMP, scratch, false)
+        val key = scratch.copy()
+        val flow = newFlow(Protocol.ICMP, key, false)
+        if (!policy.allow(flow)) {
+            flow.blocked = true
+            listener.onFlowStarted(flow)
+            flowEnded(flow)
+            return null
+        }
         listener.onFlowStarted(flow)
         return flow
     }
@@ -299,7 +309,7 @@ class TunEngine(
                 stats.droppedPackets++
                 return
             }
-            s = openUdp(vdns) ?: return
+            s = openUdp(vdns, scratch.copy()) ?: return
         }
         s.lastActive = now
         if (payloadLen <= 0) return
@@ -315,12 +325,29 @@ class TunEngine(
         }
     }
 
-    private fun openUdp(virtualDns: Boolean): UdpSession? {
-        val key = scratch.copy()
+    private fun openUdp(virtualDns: Boolean, key: FlowKey): UdpSession? {
+        val lastDenied = deniedUdp[key]
+        if (lastDenied != null) {
+            if (now - lastDenied < DENIED_RETRY_MS) {
+                stats.droppedPackets++
+                return null
+            }
+            deniedUdp.remove(key)
+        }
         val target = if (virtualDns) {
             config.upstreamDns
         } else {
             InetSocketAddress(InetAddress.getByAddress(key.dstAddressBytes()), key.dstPort)
+        }
+        val flow = newFlow(Protocol.UDP, key, virtualDns)
+        // Virtuelle DNS-Flüsse nie sperren; sonst entscheidet die Policy vor dem Socket
+        if (!virtualDns && !policy.allow(flow)) {
+            if (deniedUdp.size > DENIED_MAX) deniedUdp.clear()
+            deniedUdp[key] = now
+            flow.blocked = true
+            listener.onFlowStarted(flow)
+            flowEnded(flow)
+            return null
         }
         val ch = try {
             DatagramChannel.open()
@@ -337,7 +364,6 @@ class TunEngine(
             stats.droppedPackets++
             return null
         }
-        val flow = newFlow(Protocol.UDP, key, virtualDns)
         val s = UdpSession(key, ch, flow, isDns = virtualDns || key.dstPort == 53)
         s.lastActive = now
         s.selectionKey = ch.register(selector, SelectionKey.OP_READ, s)
@@ -425,6 +451,8 @@ class TunEngine(
         const val RX_HEADROOM = 64
         const val MAX_UDP_PAYLOAD = 65_535 - 48
         const val RX_SIZE = RX_HEADROOM + 65_536
+        const val DENIED_RETRY_MS = 1_000L
+        const val DENIED_MAX = 1024
     }
 }
 

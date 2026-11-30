@@ -109,6 +109,15 @@ internal class TcpRelay(
         } else {
             InetSocketAddress(InetAddress.getByAddress(key.dstAddressBytes()), key.dstPort)
         }
+        val flow = engine.newFlow(Protocol.TCP, key, vdns)
+        // Virtuelle DNS-Flüsse nie sperren; sonst RST an die App und kein Socket
+        if (!vdns && !engine.policy.allow(flow)) {
+            flow.blocked = true
+            listener.onFlowStarted(flow)
+            engine.flowEnded(flow)
+            sendRstFor(b, l4, ip.end, key)
+            return
+        }
         val ch = try {
             SocketChannel.open()
         } catch (e: IOException) {
@@ -116,7 +125,7 @@ internal class TcpRelay(
             return
         }
         val ourMss = engine.mtu - PacketWriter.ipHeaderLen(key.version) - PacketWriter.TCP_HEADER
-        val s = TcpSession(key, engine.newFlow(Protocol.TCP, key, vdns), ch)
+        val s = TcpSession(key, flow, ch)
         s.rcvNxt = seq + 1
         s.appWindow = window
         s.mss = minOf(parseMss(b, l4, dataOff, key.version), ourMss)

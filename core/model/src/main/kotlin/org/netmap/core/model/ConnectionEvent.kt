@@ -10,8 +10,8 @@ enum class Protocol { DNS, TCP, UDP, ICMP }
 /** Richtung aus Sicht des Handys. */
 enum class Direction { OUTBOUND, INBOUND }
 
-/** RESOLVED = nur DNS-Antwort; ACTIVE/CLOSED = Verbindungszustand. */
-enum class FlowStatus { RESOLVED, ACTIVE, CLOSED }
+/** RESOLVED = nur DNS-Antwort; ACTIVE/CLOSED = Verbindungszustand; BLOCKED = von einer Regel gesperrt. */
+enum class FlowStatus { RESOLVED, ACTIVE, CLOSED, BLOCKED }
 
 /**
  * Ein Eintrag im Log: entweder eine DNS-Antwort (eine Zeile pro aufgelöster IP)

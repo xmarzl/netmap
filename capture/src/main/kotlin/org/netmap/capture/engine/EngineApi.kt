@@ -66,6 +66,8 @@ class Flow(
     @Volatile var bytesIn = 0L
     @Volatile var endedAt = 0L
     @Volatile var closed = false
+    /** Von der [FlowPolicy] gesperrt; der Recorder schreibt dann Status BLOCKED. */
+    @Volatile var blocked = false
 
     // Ab hier nur vom Recorder-Thread benutzt
     var uid = UID_UNKNOWN
@@ -83,6 +85,11 @@ class Flow(
     companion object {
         const val UID_UNKNOWN = -1
     }
+}
+
+/** Entscheidet pro neuer Verbindung, ob sie aufgebaut wird. Wird nur einmal pro Fluss gerufen. */
+fun interface FlowPolicy {
+    fun allow(flow: Flow): Boolean
 }
 
 /** Ereignisse der Engine. Aufrufe kommen aus dem Engine-Thread und dürfen nicht blockieren. */

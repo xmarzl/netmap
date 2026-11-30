@@ -150,7 +150,11 @@ class EventRecorder(
             packageName = app.packageName,
             appLabel = app.label,
             protocol = flow.protocol,
-            status = if (flow.closed) FlowStatus.CLOSED else FlowStatus.ACTIVE,
+            status = when {
+                flow.blocked -> FlowStatus.BLOCKED
+                flow.closed -> FlowStatus.CLOSED
+                else -> FlowStatus.ACTIVE
+            },
             domain = flow.domain,
             ip = flow.remoteAddress.hostAddress ?: "",
             port = flow.remotePort,
@@ -267,7 +271,8 @@ class EventRecorder(
                 bytesOut = out,
                 bytesIn = inb,
                 durationMs = (if (f.endedAt > 0) f.endedAt else now) - f.startedAt,
-                status = if (closed) FlowStatus.CLOSED else FlowStatus.ACTIVE,
+                // BLOCKED bleibt unverändert bestehen
+                status = if (f.blocked) FlowStatus.BLOCKED else if (closed) FlowStatus.CLOSED else FlowStatus.ACTIVE,
                 sni = f.sni,
                 domain = f.domain,
                 alpn = f.alpn,

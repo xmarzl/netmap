@@ -37,7 +37,7 @@ class PingForwarder : IcmpForwarder {
         val src = b.copyOfRange(ip.srcOff, ip.srcOff + ip.addrLen)
         val dst = b.copyOfRange(ip.dstOff, ip.dstOff + ip.addrLen)
         val request = b.copyOfRange(l4, ip.end)
-        val flow = engine.startIcmpFlow(b, ip, Bytes.u16(b, l4 + 4))
+        val flow = engine.startIcmpFlow(b, ip, Bytes.u16(b, l4 + 4)) ?: return
         flow.bytesOut = len.toLong()
         val version = ip.version
         pool.execute { echo(version, src, dst, request, engine, flow) }
