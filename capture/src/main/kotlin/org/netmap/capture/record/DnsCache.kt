@@ -16,6 +16,6 @@ class DnsCache(private val maxEntries: Int = 20_000) {
     @Synchronized
     fun get(ip: InetAddress): String? = map[ip.hostAddress]
 
-    @Synchronized
-    val size: Int get() = map.size
+    val size: Int
+        @Synchronized get() = map.size
 }

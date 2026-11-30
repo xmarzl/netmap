@@ -1,5 +1,6 @@
 package org.netmap.capture.service
 
+import kotlinx.coroutines.flow.map
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
@@ -52,7 +53,7 @@ class CaptureVpnService : VpnService() {
         RulePolicy(
             context = applicationContext,
             rulesSource = env.rules.rules,
-            listModeSource = env.settings.settings,
+            listModeSource = env.settings.settings.map { it.listMode },
             uids = ConnectivityUidResolver(getSystemService(ConnectivityManager::class.java)),
             apps = env.apps,
             geo = env.geo,

@@ -6,7 +6,7 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
-import android.os.AppOpsManager
+import android.app.AppOpsManager
 import android.os.Process
 import org.netmap.capture.engine.Flow
 import org.netmap.capture.engine.FlowPolicy
@@ -80,7 +80,7 @@ class RulePolicy(
                 netType = netType,
                 foreground = foregroundOf(packageName, now),
                 nowMillis = now,
-                zoneOffsetMillis = TimeZone.getDefault().getOffset(now),
+                zoneOffsetMillis = TimeZone.getDefault().getOffset(now).toLong(),
             ),
         )
         return verdict.action != RuleAction.BLOCK
@@ -144,7 +144,7 @@ class RulePolicy(
     private fun hasUsageAccess(): Boolean {
         val appOps = context.getSystemService(AppOpsManager::class.java) ?: return false
         val mode = appOps.unsafeCheckOpNoThrow(
-            AppOpsManager.OP_GET_USAGE_STATS,
+            AppOpsManager.OPSTR_GET_USAGE_STATS,
             Process.myUid(),
             context.packageName,
         )
