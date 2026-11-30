@@ -8,6 +8,8 @@
     <string name="range_week">7 Tage</string>
     <string name="range_all">Alles</string>
     <string name="filter_reset">Filter zurücksetzen</string>
+    <string name="filter_screen_off">Handy gesperrt</string>
+    <string name="filter_background_only">Nur Hintergrund</string>
     <plurals name="filters_active">
         <item quantity="one">%d Filter</item>
         <item quantity="other">%d Filter</item>

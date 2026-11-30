@@ -60,6 +60,7 @@ import org.netmap.core.model.sortedBy
 import org.netmap.core.ui.AppDot
 import org.netmap.core.ui.AppIcon
 import org.netmap.core.ui.PurposeChip
+import org.netmap.core.ui.ScreenFilterChips
 import org.netmap.core.ui.countryDisplayName
 import org.netmap.core.ui.countryFlag
 import org.netmap.core.ui.formatBytes
@@ -129,6 +130,7 @@ fun LegendScreen(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            ScreenFilterChips(filter, vm::setScreenOff, vm::setBackgroundOnly)
             Text(stringResource(R.string.purpose_label), style = MaterialTheme.typography.labelMedium)
             Purpose.entries.forEach { p ->
                 FilterChip(

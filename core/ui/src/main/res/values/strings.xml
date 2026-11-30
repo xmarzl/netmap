@@ -8,6 +8,8 @@
     <string name="range_week">7 days</string>
     <string name="range_all">All</string>
     <string name="filter_reset">Reset filter</string>
+    <string name="filter_screen_off">Screen locked</string>
+    <string name="filter_background_only">Background only</string>
     <plurals name="filters_active">
         <item quantity="one">%d filter</item>
         <item quantity="other">%d filters</item>

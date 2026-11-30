@@ -50,6 +50,8 @@ class LogsViewModel(
     val export: StateFlow<ExportState> = mutableExport.asStateFlow()
 
     fun setQuery(q: String) = filters.setQuery(q)
+    fun setScreenOff(on: Boolean) = filters.setScreenOff(on)
+    fun setBackgroundOnly(on: Boolean) = filters.setBackgroundOnly(on)
     fun resetFilter() = filters.reset()
 
     fun startExport(context: Context, format: ExportFormat) {

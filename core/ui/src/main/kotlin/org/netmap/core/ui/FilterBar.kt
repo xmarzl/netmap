@@ -10,6 +10,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,6 +32,31 @@ fun timeRangeLabel(range: TimeRange): String = stringResource(
         TimeRange.ALL -> R.string.range_all
     },
 )
+
+/** Zwei Chips für „Handy gesperrt“ und „Nur Hintergrund“ – derselbe Filter in Logs, Karte und Legende. */
+@Composable
+fun ScreenFilterChips(
+    filter: EventFilter,
+    onScreenOff: (Boolean) -> Unit,
+    onBackgroundOnly: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        FilterChip(
+            selected = filter.screenOff,
+            onClick = { onScreenOff(!filter.screenOff) },
+            label = { Text(stringResource(R.string.filter_screen_off)) },
+        )
+        FilterChip(
+            selected = filter.backgroundOnly,
+            onClick = { onBackgroundOnly(!filter.backgroundOnly) },
+            label = { Text(stringResource(R.string.filter_background_only)) },
+        )
+    }
+}
 
 /** Zeigt aktive Filter als Chip mit Zurücksetzen. Unsichtbar ohne Filter. */
 @Composable

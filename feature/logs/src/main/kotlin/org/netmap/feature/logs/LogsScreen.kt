@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.compose.collectAsLazyPagingItems
 import org.netmap.core.ui.ActiveFilterBar
+import org.netmap.core.ui.ScreenFilterChips
 
 /**
  * Log-Ansicht. Ohne [title] = Gesamtlog im Tab (Kopfzeile kommt von :app),
@@ -130,6 +131,7 @@ fun LogsScreen(
                 }
             }
             ActiveFilterBar(filter, vm::resetFilter)
+            ScreenFilterChips(filter, vm::setScreenOff, vm::setBackgroundOnly, Modifier.padding(start = 12.dp, top = 4.dp))
             LogList(items, onOpen = { onOpenEvent(it.id) })
         }
     }

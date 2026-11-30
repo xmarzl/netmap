@@ -79,6 +79,8 @@ class LegendViewModel(
     fun toggleServer(key: String) = filters.toggleServer(key)
     fun togglePurpose(purpose: Purpose) = filters.togglePurpose(purpose)
     fun setRange(r: TimeRange) = filters.setRange(r)
+    fun setScreenOff(on: Boolean) = filters.setScreenOff(on)
+    fun setBackgroundOnly(on: Boolean) = filters.setBackgroundOnly(on)
     fun setSort(s: SortOrder) = filters.setSort(s)
     fun setQuery(q: String) = filters.setQuery(q)
     fun reset() = filters.reset()
