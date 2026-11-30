@@ -4,7 +4,6 @@ import android.content.Context
 import kotlinx.coroutines.flow.first
 import org.netmap.core.data.repo.EventRepository
 import org.netmap.core.data.repo.SettingsRepository
-import org.netmap.core.data.repo.EventRepository
 import java.util.Calendar
 import java.util.TimeZone
 

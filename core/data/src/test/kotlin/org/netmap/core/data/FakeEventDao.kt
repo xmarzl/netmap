@@ -11,6 +11,7 @@ import org.netmap.core.model.ConnectionEvent
 import org.netmap.core.model.CountryStat
 import org.netmap.core.model.FlowStatus
 import org.netmap.core.model.AppPurposeStat
+import org.netmap.core.model.MobileUsage
 import org.netmap.core.model.PlaceAppStat
 import org.netmap.core.model.PurposeStat
 import org.netmap.core.model.ServerAppStat
@@ -39,6 +40,10 @@ class FakeEventDao : EventDao {
     override fun pagingSource(since: Long, allApps: Boolean, apps: List<String>, allCountries: Boolean, countries: List<String>, allPurposes: Boolean, purposes: List<String>, allServers: Boolean, servers: List<String>, like: String, scopeApp: String?, scopeCountry: String?, scopeServer: String?, hasArea: Boolean, minLat: Double, maxLat: Double, minLon: Double, maxLon: Double, screenOff: Boolean, backgroundOnly: Boolean): PagingSource<Int, ConnectionEvent> = error("not used")
     override suspend fun page(since: Long, allApps: Boolean, apps: List<String>, allCountries: Boolean, countries: List<String>, allPurposes: Boolean, purposes: List<String>, allServers: Boolean, servers: List<String>, like: String, scopeApp: String?, scopeCountry: String?, scopeServer: String?, hasArea: Boolean, minLat: Double, maxLat: Double, minLon: Double, maxLon: Double, screenOff: Boolean, backgroundOnly: Boolean, limit: Int, offset: Int) = events.drop(offset).take(limit)
     override fun placeStats(since: Long, allApps: Boolean, apps: List<String>, allCountries: Boolean, countries: List<String>, allPurposes: Boolean, purposes: List<String>, allServers: Boolean, servers: List<String>, like: String, scopeApp: String?, scopeCountry: String?, scopeServer: String?, hasArea: Boolean, minLat: Double, maxLat: Double, minLon: Double, maxLon: Double, screenOff: Boolean, backgroundOnly: Boolean): Flow<List<PlaceAppStat>> = flowOf(emptyList())
+    override suspend fun mobileBytesSince(since: Long): Long? = null
+    override suspend fun trackerCountSince(since: Long): Int = 0
+    override suspend fun newServerCountSince(since: Long): Int = 0
+    override fun mobileUsage(since: Long): Flow<List<MobileUsage>> = flowOf(emptyList())
     override fun appPurposeStats(since: Long): Flow<List<AppPurposeStat>> = flowOf(emptyList())
     override fun serverStats(since: Long, allApps: Boolean, apps: List<String>, allCountries: Boolean, countries: List<String>, allPurposes: Boolean, purposes: List<String>, allServers: Boolean, servers: List<String>, like: String, scopeApp: String?, scopeCountry: String?, scopeServer: String?, hasArea: Boolean, minLat: Double, maxLat: Double, minLon: Double, maxLon: Double, screenOff: Boolean, backgroundOnly: Boolean): Flow<List<ServerStat>> = flowOf(emptyList())
     override fun appsOfCountry(countryCode: String, since: Long, limit: Int): Flow<List<AppStat>> = flowOf(emptyList())

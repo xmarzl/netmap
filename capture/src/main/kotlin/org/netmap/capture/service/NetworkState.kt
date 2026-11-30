@@ -27,19 +27,43 @@ class NetworkState(context: Context) {
     /** Netzart für die Regel-Prüfung ([FlowContext.netType]). */
     fun currentNetType(): NetType = netType
 
+    private val nets = java.util.concurrent.ConcurrentHashMap<Network, NetType>()
+
+    /** WLAN gewinnt, wenn mehrere Netze aktiv sind (Android bevorzugt WLAN). VPN-Netze zählen nicht. */
+    private fun recompute() {
+        val types = nets.values
+        netType = when {
+            types.any { it == NetType.WIFI } -> NetType.WIFI
+            types.any { it == NetType.MOBILE } -> NetType.MOBILE
+            else -> NetType.ANY
+        }
+        known = types.isNotEmpty()
+    }
+
     init {
-        val cm = context.getSystemService(ConnectivityManager::class.java) ?: return
-        runCatching {
-            cm.registerNetworkCallback(NetworkRequest.Builder().build(), object : ConnectivityManager.NetworkCallback() {
-                override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
-                    known = true
-                    netType = when {
-                        caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> NetType.WIFI
-                        caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> NetType.MOBILE
-                        else -> NetType.ANY
+        val cm = context.getSystemService(ConnectivityManager::class.java)
+        if (cm != null) {
+            runCatching {
+                val request = NetworkRequest.Builder()
+                    .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                    .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+                    .build()
+                cm.registerNetworkCallback(request, object : ConnectivityManager.NetworkCallback() {
+                    override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
+                        nets[network] = when {
+                            caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> NetType.WIFI
+                            caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> NetType.MOBILE
+                            else -> NetType.ANY
+                        }
+                        recompute()
                     }
-                }
-            })
+
+                    override fun onLost(network: Network) {
+                        nets.remove(network)
+                        recompute()
+                    }
+                })
+            }
         }
     }
 }
