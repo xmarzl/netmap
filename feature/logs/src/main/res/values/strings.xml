@@ -45,4 +45,8 @@
     <string name="f_http_line">HTTP request</string>
     <string name="f_purpose">Purpose</string>
     <string name="encrypted_hint">Content is encrypted – only destination and volume are visible.</string>
+    <string name="block">Block</string>
+    <string name="unblock">Unblock</string>
+    <string name="block_confirm">Block “%1$s”? Its connections will then be blocked.</string>
+    <string name="cancel">Cancel</string>
 </resources>

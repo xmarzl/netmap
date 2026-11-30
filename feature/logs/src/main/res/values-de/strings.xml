@@ -45,4 +45,8 @@
     <string name="f_http_line">HTTP-Anfrage</string>
     <string name="f_purpose">Zweck</string>
     <string name="encrypted_hint">Inhalt ist verschlüsselt, nur Ziel und Menge sichtbar.</string>
+    <string name="block">Sperren</string>
+    <string name="unblock">Entsperren</string>
+    <string name="block_confirm">„%1$s“ sperren? Seine Verbindungen werden dann blockiert.</string>
+    <string name="cancel">Abbrechen</string>
 </resources>
