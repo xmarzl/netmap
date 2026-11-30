@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 3,
-    "identityHash": "516e9ce2a8b8cb6263277a1735679660",
+    "identityHash": "e422e6f659fea460d88617982be186a2",
     "entities": [
       {
         "tableName": "events",
@@ -227,7 +227,7 @@
       },
       {
         "tableName": "rules",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `kind` TEXT NOT NULL, `target` TEXT NOT NULL, `action` TEXT NOT NULL, `netType` TEXT NOT NULL, `foregroundOnly` INTEGER NOT NULL, `scheduleStartMin` INTEGER, `scheduleEndMin` INTEGER, `daysMask` INTEGER NOT NULL, `enabled` INTEGER NOT NULL, `expiresAt` INTEGER, `createdAt` INTEGER NOT NULL, `note` TEXT)",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `kind` TEXT NOT NULL, `target` TEXT NOT NULL, `action` TEXT NOT NULL, `netType` TEXT NOT NULL, `foregroundOnly` INTEGER NOT NULL, `backgroundOnly` INTEGER NOT NULL, `scheduleStartMin` INTEGER, `scheduleEndMin` INTEGER, `daysMask` INTEGER NOT NULL, `enabled` INTEGER NOT NULL, `expiresAt` INTEGER, `createdAt` INTEGER NOT NULL, `note` TEXT)",
         "fields": [
           {
             "fieldPath": "id",
@@ -266,16 +266,20 @@
             "notNull": true
           },
           {
+            "fieldPath": "backgroundOnly",
+            "columnName": "backgroundOnly",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
             "fieldPath": "scheduleStartMin",
             "columnName": "scheduleStartMin",
-            "affinity": "INTEGER",
-            "notNull": false
+            "affinity": "INTEGER"
           },
           {
             "fieldPath": "scheduleEndMin",
             "columnName": "scheduleEndMin",
-            "affinity": "INTEGER",
-            "notNull": false
+            "affinity": "INTEGER"
           },
           {
             "fieldPath": "daysMask",
@@ -292,8 +296,7 @@
           {
             "fieldPath": "expiresAt",
             "columnName": "expiresAt",
-            "affinity": "INTEGER",
-            "notNull": false
+            "affinity": "INTEGER"
           },
           {
             "fieldPath": "createdAt",
@@ -304,8 +307,7 @@
           {
             "fieldPath": "note",
             "columnName": "note",
-            "affinity": "TEXT",
-            "notNull": false
+            "affinity": "TEXT"
           }
         ],
         "primaryKey": {
@@ -313,13 +315,12 @@
           "columnNames": [
             "id"
           ]
-        },
-        "indices": []
+        }
       }
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '516e9ce2a8b8cb6263277a1735679660')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'e422e6f659fea460d88617982be186a2')"
     ]
   }
 }

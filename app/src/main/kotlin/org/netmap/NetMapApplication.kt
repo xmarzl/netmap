@@ -36,7 +36,7 @@ class AppEnvironment(app: Application) : NetMapEnvironment {
 
     private val db = NetMapDatabase.create(app)
     override val events = RoomEventRepository(db)
-    override val rules = org.netmap.core.data.repo.RuleRepository(db.rules())
+    override val rules = org.netmap.core.data.repo.RuleRepository.of(db)
     override val settings = PrefsSettingsRepository(app)
     override val filters = FilterRepository()
     override val apps = PackageAppDirectory(app)

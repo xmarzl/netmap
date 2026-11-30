@@ -49,6 +49,7 @@ class RuleEngine(private val mode: ListMode) {
         if (rule.netType != NetType.ANY && rule.netType != ctx.netType) return false
         // Sichtbarkeit: foregroundOnly gilt nur, wenn die App sichtbar ist; unbekannt → Regel gilt nicht.
         if (rule.foregroundOnly && ctx.foreground != true) return false
+        if (rule.backgroundOnly && ctx.foreground != false) return false
         // Ziel je Art.
         val matched = when (rule.kind) {
             RuleKind.APP -> rule.target == ctx.packageName
@@ -72,8 +73,8 @@ class RuleEngine(private val mode: ListMode) {
         val start = rule.scheduleStartMin ?: return true
         val end = rule.scheduleEndMin ?: return true
         val local = nowMillis + zoneOffsetMillis
-        val days = TimeUnit.MILLISECONDS.toDays(local)
-        val minutesOfDay = (local % TimeUnit.DAYS.toMillis(1)) / TimeUnit.MILLISECONDS.toMinutes(1)
+        val days = Math.floorDiv(local, TimeUnit.DAYS.toMillis(1))
+        val minutesOfDay = Math.floorMod(local, TimeUnit.DAYS.toMillis(1)) / 60_000L
         val nowMin = minutesOfDay.toInt()
         val dayBit = 1 shl (((days + 3) % 7).toInt()) // 1970-01-01 war Donnerstag → Mo=Bit 0 … So=Bit 6
         if (rule.daysMask and dayBit == 0) return false

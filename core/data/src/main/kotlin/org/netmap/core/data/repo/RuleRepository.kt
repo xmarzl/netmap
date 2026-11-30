@@ -41,4 +41,8 @@ class RuleRepository(private val dao: RuleDao) {
             createdAt = System.currentTimeMillis(),
         ),
     )
+
+    companion object {
+        fun of(db: org.netmap.core.data.db.NetMapDatabase) = RuleRepository(db.rules())
+    }
 }

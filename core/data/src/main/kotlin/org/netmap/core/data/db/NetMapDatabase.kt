@@ -33,7 +33,7 @@ abstract class NetMapDatabase : RoomDatabase() {
                 db.execSQL(
                     """CREATE TABLE IF NOT EXISTS `rules` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
                        `kind` TEXT NOT NULL, `target` TEXT NOT NULL, `action` TEXT NOT NULL,
-                       `netType` TEXT NOT NULL, `foregroundOnly` INTEGER NOT NULL,
+                       `netType` TEXT NOT NULL, `foregroundOnly` INTEGER NOT NULL, `backgroundOnly` INTEGER NOT NULL,
                        `scheduleStartMin` INTEGER, `scheduleEndMin` INTEGER, `daysMask` INTEGER NOT NULL,
                        `enabled` INTEGER NOT NULL, `expiresAt` INTEGER, `createdAt` INTEGER NOT NULL,
                        `note` TEXT)""",

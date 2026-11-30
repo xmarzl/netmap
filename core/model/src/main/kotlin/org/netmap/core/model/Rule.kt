@@ -40,6 +40,8 @@ data class Rule(
     val netType: NetType = NetType.ANY,
     /** Nur sperren/erlauben, wenn die App sichtbar ist. */
     val foregroundOnly: Boolean = false,
+    /** Nur wenn die App NICHT sichtbar ist (z. B. „im Hintergrund sperren“). Sichtbarkeit unbekannt → Regel gilt nicht. */
+    val backgroundOnly: Boolean = false,
     /** Minuten ab 0 Uhr; beide null = immer. Fenster darf über Mitternacht gehen. */
     val scheduleStartMin: Int? = null,
     val scheduleEndMin: Int? = null,
