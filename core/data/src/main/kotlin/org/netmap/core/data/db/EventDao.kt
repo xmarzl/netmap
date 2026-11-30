@@ -211,7 +211,7 @@ interface EventDao {
 
     /** Wochenvergleich je App: letzte 7 Tage gegen die 7 Tage davor, die 50 größten. */
     @Query(
-        """SELECT packageName AS key, MAX(appLabel) AS label,
+        """SELECT packageName AS `key`, MAX(appLabel) AS label,
            SUM(CASE WHEN timestamp >= :since THEN 1 ELSE 0 END) AS countThis,
            SUM(CASE WHEN timestamp < :since THEN 1 ELSE 0 END) AS countPrev,
            SUM(CASE WHEN timestamp >= :since THEN bytesOut + bytesIn ELSE 0 END) AS bytesThis,
@@ -223,24 +223,24 @@ interface EventDao {
 
     /** Wochenvergleich je Server (Zielname, sonst IP). */
     @Query(
-        """SELECT $SERVER_KEY AS key, MAX(COALESCE(sni, domain)) AS label,
+        """SELECT $SERVER_KEY AS `key`, MAX(COALESCE(sni, domain)) AS label,
            SUM(CASE WHEN timestamp >= :since THEN 1 ELSE 0 END) AS countThis,
            SUM(CASE WHEN timestamp < :since THEN 1 ELSE 0 END) AS countPrev,
            SUM(CASE WHEN timestamp >= :since THEN bytesOut + bytesIn ELSE 0 END) AS bytesThis,
            SUM(CASE WHEN timestamp < :since THEN bytesOut + bytesIn ELSE 0 END) AS bytesPrev
-           FROM events WHERE timestamp >= :prevSince GROUP BY serverKey
+           FROM events WHERE timestamp >= :prevSince GROUP BY $SERVER_KEY
            ORDER BY countThis DESC LIMIT :limit""",
     )
     suspend fun compareServers(since: Long, prevSince: Long, limit: Int): List<CompareRowData>
 
     /** Wochenvergleich je Land (ohne Land = ??). */
     @Query(
-        """SELECT IFNULL(countryCode, '??') AS key, MAX(countryName) AS label,
+        """SELECT IFNULL(countryCode, '??') AS `key`, MAX(countryName) AS label,
            SUM(CASE WHEN timestamp >= :since THEN 1 ELSE 0 END) AS countThis,
            SUM(CASE WHEN timestamp < :since THEN 1 ELSE 0 END) AS countPrev,
            SUM(CASE WHEN timestamp >= :since THEN bytesOut + bytesIn ELSE 0 END) AS bytesThis,
            SUM(CASE WHEN timestamp < :since THEN bytesOut + bytesIn ELSE 0 END) AS bytesPrev
-           FROM events WHERE timestamp >= :prevSince GROUP BY key
+           FROM events WHERE timestamp >= :prevSince GROUP BY IFNULL(countryCode, '??')
            ORDER BY countThis DESC LIMIT :limit""",
     )
     suspend fun compareCountries(since: Long, prevSince: Long, limit: Int): List<CompareRowData>

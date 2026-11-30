@@ -9,6 +9,9 @@ import org.netmap.core.data.repo.EventRepository
 import org.netmap.core.data.repo.FlowUpdate
 import org.netmap.core.model.AppInfo
 import org.netmap.core.model.AppPurposeStat
+import org.netmap.core.model.BackgroundStat
+import org.netmap.core.model.CompareRow
+import org.netmap.core.model.TimelineBucket
 import org.netmap.core.model.AppStat
 import org.netmap.core.model.ConnectionEvent
 import org.netmap.core.model.CountryStat
@@ -46,6 +49,9 @@ class FakeRepository : EventRepository {
     override fun places(filter: EventFilter, now: Long): Flow<List<Place>> = emptyFlow()
     override fun appStats(range: TimeRange, now: Long): Flow<List<AppStat>> = emptyFlow()
     override fun countryStats(range: TimeRange, now: Long): Flow<List<CountryStat>> = emptyFlow()
+    override fun timeline(filter: EventFilter, now: Long, bucketMillis: Long): Flow<List<TimelineBucket>> = emptyFlow()
+    override fun compare(now: Long): Flow<List<CompareRow>> = emptyFlow()
+    override fun backgroundStats(range: TimeRange, now: Long): Flow<List<BackgroundStat>> = emptyFlow()
     override fun appPurposeStats(range: TimeRange, now: Long): Flow<List<AppPurposeStat>> = emptyFlow()
     override fun serverStats(filter: EventFilter, now: Long): Flow<List<ServerStat>> = emptyFlow()
     override fun appsOfCountry(countryCode: String, range: TimeRange, now: Long): Flow<List<AppStat>> = emptyFlow()

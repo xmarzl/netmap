@@ -116,10 +116,10 @@ class RoomEventRepository(
         fun List<EventDao.CompareRowData>.rows(kind: CompareKind) = map {
             CompareRow(kind, it.key, it.label ?: it.key, it.countThis, it.countPrev, it.bytesThis, it.bytesPrev)
         }
-        val apps = dao.compareApps(since, prevSince, COMPARE_LIMIT).rows(CompareKind.APP)
-        val servers = dao.compareServers(since, prevSince, COMPARE_LIMIT).rows(CompareKind.SERVER)
-        val countries = dao.compareCountries(since, prevSince, COMPARE_LIMIT).rows(CompareKind.COUNTRY)
         return flow {
+            val apps = dao.compareApps(since, prevSince, COMPARE_LIMIT).rows(CompareKind.APP)
+            val servers = dao.compareServers(since, prevSince, COMPARE_LIMIT).rows(CompareKind.SERVER)
+            val countries = dao.compareCountries(since, prevSince, COMPARE_LIMIT).rows(CompareKind.COUNTRY)
             emit(apps + servers + countries)
         }
     }

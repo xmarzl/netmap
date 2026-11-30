@@ -183,7 +183,7 @@ class CaptureVpnService : VpnService() {
                 classifier = env.purposes,
                 screenOn = {
                     val pm = getSystemService(PowerManager::class.java)
-                    runCatching { pm?.isInteractive }.getOrDefault(false)
+                    runCatching { pm?.isInteractive == true }.getOrDefault(false)
                 },
                 isForeground = { pkg -> foregroundDetector.foregroundOf(pkg, System.currentTimeMillis()) },
             )
