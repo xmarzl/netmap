@@ -3,6 +3,7 @@ package org.netmap.core.data
 import android.content.Context
 import org.netmap.core.data.repo.EventRepository
 import org.netmap.core.data.repo.FilterRepository
+import org.netmap.core.data.repo.RuleRepository
 import org.netmap.core.data.repo.SettingsRepository
 import org.netmap.core.model.GeoResolver
 import org.netmap.core.model.PurposeClassifier
@@ -13,6 +14,8 @@ import org.netmap.core.model.PurposeClassifier
  */
 interface NetMapEnvironment {
     val events: EventRepository
+    /** Sperr-Regeln (Daten und Logik, ohne Oberfläche und ohne Eingriff in den Paketstrom). */
+    val rules: RuleRepository
     val settings: SettingsRepository
     val filters: FilterRepository
     val apps: AppDirectory
