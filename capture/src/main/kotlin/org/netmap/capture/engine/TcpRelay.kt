@@ -133,7 +133,8 @@ internal class TcpRelay(
         s.iss = random.nextInt()
         s.sndUna = s.iss
         s.lastActive = engine.now
-        s.deadline = engine.now + CONNECT_TIMEOUT_MS
+        // IPv6 ohne Verbindung schnell abbrechen: die App weicht dann auf IPv4 aus, statt 20 s zu warten
+        s.deadline = engine.now + if (key.version == 6) CONNECT_TIMEOUT_V6_MS else CONNECT_TIMEOUT_MS
         sessions[key] = s
         listener.onFlowStarted(s.flow)
         try {
@@ -545,6 +546,7 @@ internal class TcpRelay(
         const val PERSIST_MS = 500L
         const val TIMER_GRANULARITY_MS = 50L
         const val CONNECT_TIMEOUT_MS = 20_000L
+        const val CONNECT_TIMEOUT_V6_MS = 4_000L
         const val HANDSHAKE_TIMEOUT_MS = 30_000L
         const val HALF_CLOSED_IDLE_MS = 60_000L
         const val IDLE_MS = 2 * 60 * 60_000L

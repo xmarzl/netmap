@@ -34,6 +34,7 @@ import org.netmap.core.model.DnsMode
 import org.netmap.core.model.CaptureState
 import org.netmap.core.model.CaptureStats
 import java.net.Inet6Address
+import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.util.Calendar
 import java.util.Locale
@@ -148,7 +149,8 @@ class CaptureVpnService : VpnService() {
         try {
             val mode = settings.captureMode
             val upstream = InetSocketAddress(InetAddresses.parseNumericAddress(settings.upstreamDns.trim()), 53)
-            val ipv6 = underlyingHasIpv6()
+            // IPv6 nur, wenn es wirklich funktioniert: Adresse und Route allein reichen nicht
+            val ipv6 = underlyingHasIpv6() && ipv6Works()
             val builder = Builder()
                 .setSession(getString(R.string.vpn_session_name))
                 .setMtu(EngineConfig.DEFAULT_MTU)
@@ -339,6 +341,29 @@ class CaptureVpnService : VpnService() {
     private suspend fun cleanup() {
         val days = env.settings.current.retentionDays
         if (days > 0) runCatching { env.events.deleteOlderThan(System.currentTimeMillis() - days * 86_400_000L) }
+    }
+
+    /**
+     * Echter IPv6-Test vor dem Aufbau des VPN: kurze TCP-Verbindung zu einem öffentlichen IPv6-Ziel.
+     * Läuft in eigenem Thread (der Start läuft im Hauptthread) und wartet höchstens 2 Sekunden.
+     * Fehlt IPv6 in Wirklichkeit, bleibt es im VPN aus; Apps nehmen dann gleich IPv4 und warten nicht ins Leere.
+     */
+    private fun ipv6Works(): Boolean {
+        val ok = java.util.concurrent.atomic.AtomicBoolean(false)
+        val t = Thread {
+            try {
+                java.net.Socket().use { s ->
+                    s.connect(InetSocketAddress(InetAddress.getByName("2606:4700:4700::1111"), 443), 1500)
+                    ok.set(true)
+                }
+            } catch (e: Exception) {
+                // kein IPv6
+            }
+        }
+        t.isDaemon = true
+        t.start()
+        t.join(2000)
+        return ok.get()
     }
 
     private fun underlyingHasIpv6(): Boolean = try {
