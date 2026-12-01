@@ -379,8 +379,9 @@ class TunEngine(
             val start = RX_HEADROOM - hdr
             val rx = ByteArray(start + hdr + answer.size)
             val l4 = PacketWriter.writeIp(rx, start, key.version, IpPacket.PROTO_UDP, key.dst, key.src, 8 + answer.size, nextIpId())
-            PacketWriter.writeUdp(rx, start, l4, key.version, key.dstPort, key.srcPort, answer.size)
+            // Nutzdaten zuerst: writeUdp berechnet die Prüfsumme über das Paket
             System.arraycopy(answer, 0, rx, start + hdr, answer.size)
+            PacketWriter.writeUdp(rx, start, l4, key.version, key.dstPort, key.srcPort, answer.size)
             writeToTun(rx, start, hdr + answer.size)
         }
     }

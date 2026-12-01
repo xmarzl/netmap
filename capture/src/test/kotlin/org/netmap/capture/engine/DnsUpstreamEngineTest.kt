@@ -9,6 +9,7 @@ import org.netmap.capture.FakeTun
 import org.netmap.capture.TestPackets
 import org.netmap.capture.TestPackets.addr
 import org.netmap.capture.dns.DnsUpstream
+import org.netmap.capture.packet.Checksum
 import org.netmap.capture.packet.DnsParser
 import org.netmap.capture.packet.IpPacket
 import org.netmap.capture.u16
@@ -65,6 +66,9 @@ class DnsUpstreamEngineTest {
             assertArrayEquals(addr("10.111.222.1"), out.copyOfRange(ip.dstOff, ip.dstOff + ip.addrLen))
             assertArrayEquals(addr("10.111.222.53"), out.copyOfRange(ip.srcOff, ip.srcOff + ip.addrLen))
             assertEquals(40000, out.u16(ip.l4Off + 2))
+            // Prüfsummen müssen stimmen, sonst verwirft Android die Antwort
+            assertEquals(0, Checksum.finish(Checksum.sum(out, 0, 20)))
+            assertTrue(Checksum.verifyTransport(out, ip.srcOff, ip.dstOff, ip.addrLen, 17, ip.l4Off, ip.end - ip.l4Off))
             val a = DnsParser.parse(out, ip.l4Off + 8, ip.end - ip.l4Off - 8)!!
             assertEquals(0x1111, a.id)
             assertTrue(a.addresses.isNotEmpty())
