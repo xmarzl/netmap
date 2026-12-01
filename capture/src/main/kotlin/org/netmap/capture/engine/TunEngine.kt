@@ -314,6 +314,9 @@ class TunEngine(
         val payloadEnd = minOf(l4 + udpLen, ip.end)
         val payloadLen = payloadEnd - payloadOff
 
+        // Schlüssel zuerst für DIESES Paket setzen (sonst gilt der des vorherigen Pakets)
+        scratch.set(ip.version, IpPacket.PROTO_UDP, b, ip.srcOff, ip.dstOff, ip.addrLen, srcPort, dstPort)
+
         // Virtuelle DNS-Anfragen über DnsUpstream (UDP oder DoT), kein Kanal im Selector
         if (dnsUpstream != null && dstPort == 53 && isVirtualDns(b, ip.dstOff, ip.addrLen)) {
             handleUpstreamDns(scratch.copy(), b, payloadOff, payloadLen)
