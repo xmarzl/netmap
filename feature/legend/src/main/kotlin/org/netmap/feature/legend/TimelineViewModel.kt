@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import org.netmap.core.data.repo.EventRepository
 import org.netmap.core.data.repo.FilterRepository
@@ -19,6 +20,7 @@ import org.netmap.core.model.CompareRow
 import org.netmap.core.model.MobileUsage
 import org.netmap.core.model.TimeRange
 import org.netmap.core.model.TimelineBucket
+import org.netmap.core.model.filledTo
 import java.util.Calendar
 
 /** Zeitraum der Zeitleiste: Säulenbreite und zugehöriger Zeitraum-Filter. */
@@ -47,7 +49,9 @@ class TimelineViewModel(
 
     val timeline: StateFlow<List<TimelineBucket>> =
         combine(periodState, filters.filter, ticker) { p, f, now -> Triple(p, f.copy(range = p.range), now) }
-            .flatMapLatest { (p, f, now) -> events.timeline(f, now, p.bucketMillis) }
+            .flatMapLatest { (p, f, now) ->
+                events.timeline(f, now, p.bucketMillis).map { it.filledTo(p.bucketMillis, p.range.millis ?: 0L, now) }
+            }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     /** Hintergrundverkehr je App (letzte 7 Tage), absteigend nach Hintergrund-Verbindungen. */

@@ -201,3 +201,22 @@ fun List<ScoredApp>.sortedBy(order: SortOrder): List<ScoredApp> = when (order) {
     SortOrder.LAST_SEEN -> sortedByDescending { it.app.lastSeen }
     SortOrder.SCORE -> sortedByDescending { it.trackerScore }
 }
+
+/**
+ * Ergänzt leere Zeitabschnitte, damit die Zeitleiste die ganze Zeitspanne zeigt.
+ * Die Datenbank liefert nur Abschnitte mit Einträgen; ohne Ergänzung füllt ein einzelner Abschnitt die ganze Breite.
+ * Abschnitte sind an der Epoche ausgerichtet (wie die Abfrage: `(timestamp / bucket) * bucket`).
+ */
+fun List<TimelineBucket>.filledTo(bucketMillis: Long, spanMillis: Long, now: Long): List<TimelineBucket> {
+    if (bucketMillis <= 0 || spanMillis <= 0) return this
+    val first = Math.floorDiv(now - spanMillis, bucketMillis) * bucketMillis
+    val last = Math.floorDiv(now, bucketMillis) * bucketMillis
+    val byStart = associateBy { it.start }
+    val out = ArrayList<TimelineBucket>(((last - first) / bucketMillis + 1).toInt())
+    var t = first
+    while (t <= last) {
+        out += byStart[t] ?: TimelineBucket(start = t, count = 0, bytes = 0, screenOffCount = 0, backgroundCount = 0)
+        t += bucketMillis
+    }
+    return out
+}

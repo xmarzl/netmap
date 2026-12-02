@@ -67,3 +67,25 @@ class NetMapLogicTest {
         assertEquals(TrackerScore.Level.RED, TrackerScore.level(50))
     }
 }
+
+class TimelineFillTest {
+    @Test fun fillsEmptyBucketsAcrossTheWholeSpan() {
+        val hour = 3_600_000L
+        val now = 10 * hour + 1234
+        val one = TimelineBucket(start = 10 * hour, count = 5, bytes = 100, screenOffCount = 1, backgroundCount = 2)
+        val out = listOf(one).filledTo(5 * 60_000L, hour, now)
+        assertEquals(13, out.size) // 60 min / 5 min + 1
+        assertEquals(5, out.last().count)
+        assertEquals(0, out.first().count)
+        assertEquals(out.map { it.start }.sorted(), out.map { it.start })
+    }
+
+    @Test fun keepsDataAndHandlesEmptyInput() {
+        val day = 86_400_000L
+        val now = 20 * day + 5
+        val out = emptyList<TimelineBucket>().filledTo(day, 7 * day, now)
+        assertEquals(8, out.size)
+        assertEquals(true, out.all { it.count == 0 })
+        assertEquals(emptyList<TimelineBucket>(), emptyList<TimelineBucket>().filledTo(0, day, now))
+    }
+}
