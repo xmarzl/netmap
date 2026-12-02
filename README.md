@@ -96,7 +96,7 @@ NetMap startet ein lokales VPN (`VpnService`). Es gibt zwei Modi.
 2. Installation aus unbekannten Quellen für den Browser oder Dateimanager erlauben.
 3. App öffnen, Einrichtung durchgehen, „Start“ tippen, VPN-Anfrage bestätigen.
 
-Die Release-APK ist mit einem eigenen Entwicklungsschlüssel signiert. Updates klappen nur mit APKs desselben Schlüssels. Wechselst du auf eine selbst gebaute APK, musst du vorher deinstallieren (die Logs gehen dann verloren).
+Die Release-APK ist mit einem Entwicklungsschlüssel des Build-Servers signiert. Jede Version hat deshalb eine andere Signatur, und Android erlaubt ein Update nur bei gleicher Signatur. Deinstalliere die alte Version vor einem Update (die Logs gehen dann verloren). Mit einem festen Schlüssel als Repository-Secret (siehe `.github/workflows/build.yml`) bleiben Updates möglich.
 
 ### Selbst bauen
 

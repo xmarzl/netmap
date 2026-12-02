@@ -1,10 +1,19 @@
 # Baut bei jedem Push und Pull Request: Tests und eine APK als Artefakt.
-# Die APK aus diesem Lauf ist nur zum Testen. Releases baut der Eigentümer lokal und lädt sie unter „Releases“ hoch,
-# damit die Signatur für Updates gleich bleibt.
+# Bei einem Tag `v*` (zum Beispiel v0.3.0) legt der Lauf zusätzlich ein GitHub-Release mit der APK an.
+#
+# Signatur: Ohne Secrets signiert Gradle mit einem frischen Debug-Schlüssel des Runners. Solche APKs haben bei jedem
+# Lauf eine andere Signatur; ein Update über eine ältere Installation geht dann nicht, man muss vorher deinstallieren.
+# Für stabile Updates im Repository unter Settings → Secrets and variables → Actions anlegen:
+#   NETMAP_KEYSTORE_BASE64    Keystore-Datei, base64-kodiert (base64 -i netmap.jks)
+#   NETMAP_KEYSTORE_PASSWORD  Passwort des Keystores
+#   NETMAP_KEY_ALIAS          Alias des Schlüssels
+#   NETMAP_KEY_PASSWORD       Passwort des Schlüssels
 name: build
 
 on:
   push:
+    branches: ["**"]
+    tags: ["v*"]
   pull_request:
   workflow_dispatch:
 
@@ -33,11 +42,56 @@ jobs:
       - name: Tests
         run: ./gradlew test --stacktrace
 
+      - name: Schlüssel aus Secrets (falls vorhanden)
+        if: github.event_name != 'pull_request'
+        env:
+          KEYSTORE_B64: ${{ secrets.NETMAP_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/netmap.jks"
+            echo "NETMAP_KEYSTORE_FILE=$RUNNER_TEMP/netmap.jks" >> "$GITHUB_ENV"
+          fi
+
       - name: APK bauen
+        env:
+          NETMAP_KEYSTORE_PASSWORD: ${{ secrets.NETMAP_KEYSTORE_PASSWORD }}
+          NETMAP_KEY_ALIAS: ${{ secrets.NETMAP_KEY_ALIAS }}
+          NETMAP_KEY_PASSWORD: ${{ secrets.NETMAP_KEY_PASSWORD }}
         run: ./gradlew assembleRelease --stacktrace
+
+      - name: Schlüssel entfernen
+        if: always()
+        run: rm -f "$RUNNER_TEMP/netmap.jks"
 
       - uses: actions/upload-artifact@v4
         with:
           name: netmap-apk
           path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: netmap-apk
+          path: apk
+
+      - name: Release anlegen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          cp apk/*.apk "NetMap-${VERSION}.apk"
+          SHA="$(sha256sum "NetMap-${VERSION}.apk" | cut -d' ' -f1)"
+          NOTES="docs/releases/${GITHUB_REF_NAME}.md"
+          if [ -f "$NOTES" ]; then cp "$NOTES" notes.md; else echo "NetMap ${VERSION}" > notes.md; fi
+          printf '\n**SHA-256:** `%s`\n' "$SHA" >> notes.md
+          gh release create "$GITHUB_REF_NAME" "NetMap-${VERSION}.apk" \
+            --title "NetMap ${VERSION}" --notes-file notes.md --verify-tag
