@@ -25,7 +25,7 @@ Aufgenommen im Emulator mit harmlosen Demo-Verbindungen.
   <tr>
     <td align="center"><img src="docs/screenshots/05-server.png" width="230"><br><sub>Server mit Land und Datenmenge</sub></td>
     <td align="center"><img src="docs/screenshots/06-detail.png" width="230"><br><sub>Was wurde gesendet</sub></td>
-    <td align="center"><img src="docs/screenshots/07-verlauf.png" width="230"><br><sub>Verlauf und Wochenvergleich</sub></td>
+    <td align="center"><img src="docs/screenshots/07-verlauf.png" width="230"><br><sub>Verlauf, Hintergrundverkehr, Wochenvergleich</sub></td>
     <td align="center"><img src="docs/screenshots/08-sperren.png" width="230"><br><sub>Sperren und Regeln</sub></td>
   </tr>
 </table>
