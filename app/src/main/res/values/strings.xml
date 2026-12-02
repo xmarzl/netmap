@@ -120,7 +120,7 @@
     <string name="about_privacy_title">Privacy</string>
     <string name="about_privacy">No account, no cloud, no tracking, no Google services. All recorded data stays on this device and is excluded from backups. NetMap itself only connects to: db-ip.com (database download on request), the OpenStreetMap tile servers (map images) and – only if switched on – OpenDNS for your public IP.</string>
     <string name="about_license_title">License</string>
-    <string name="about_license">GNU General Public License v3.0 or later.</string>
+    <string name="about_license">PolyForm Noncommercial License 1.0.0. Private and noncommercial use is allowed. Commercial use and resale are prohibited.</string>
     <string name="about_sources_title">Data sources and libraries</string>
     <string name="about_dbip_attribution">IP Geolocation by DB-IP (https://db-ip.com), licensed under CC BY 4.0. Map data © OpenStreetMap contributors.</string>
 

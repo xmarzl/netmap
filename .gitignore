@@ -9,3 +9,7 @@ captures/
 *.keystore
 keystore.properties
 dist/
+
+# Lokale Arbeitsdateien (nicht veröffentlichen)
+CLAUDE.md
+.claude/

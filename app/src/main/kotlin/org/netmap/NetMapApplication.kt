@@ -40,7 +40,7 @@ class AppEnvironment(app: Application) : NetMapEnvironment {
     override val settings = PrefsSettingsRepository(app)
     override val filters = FilterRepository()
     override val apps = PackageAppDirectory(app)
-    val geoDb = GeoDbManager(app, appScope, userAgent = "NetMap/$versionName (Android; F-Droid)")
+    val geoDb = GeoDbManager(app, appScope, userAgent = "NetMap/$versionName (Android)")
     override val geo = geoDb
     override val capture = CaptureControllerImpl(app)
     override val purposes: org.netmap.core.model.PurposeClassifier = runCatching {

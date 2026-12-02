@@ -1,1 +1,0 @@
-First release: DNS mode, full connection capture, map, legend, logs, export, widget.

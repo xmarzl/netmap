@@ -1,4 +1,4 @@
-// NetMap – GPL-3.0-or-later
+// NetMap – PolyForm Noncommercial License 1.0.0
 plugins {
     alias(libs.plugins.android.application) apply false
     alias(libs.plugins.android.library) apply false
